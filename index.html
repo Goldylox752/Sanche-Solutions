@@ -1,31 +1,46 @@
+
 <!DOCTYPE html>
 <html lang="en-CA">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <title>Sanche Solutions | Technology, AI & Software Development</title>
+  <title>Sanche Solutions | AI, Software, Web Development & Technology</title>
 
-  <meta name="description" content="Sanche Solutions delivers web development, AI integration, SaaS development, telecommunications and digital business solutions.">
-  <meta name="theme-color" content="#0b1730">
+  <meta name="description" content="Sanche Solutions is an Alberta-based technology business providing web development, AI integration, SaaS development, telecommunications and digital business solutions.">
+  <meta name="theme-color" content="#08172e">
+  <meta name="author" content="Sanche Solutions">
+  <meta name="robots" content="index, follow">
 
-  <meta property="og:title" content="Sanche Solutions">
-  <meta property="og:description" content="Innovate. Build. Grow. Your technology partner for smarter business solutions.">
+  <link rel="canonical" href="https://sanchesolutions.ca/">
+
+  <meta property="og:title" content="Sanche Solutions | Innovate. Build. Grow.">
+  <meta property="og:description" content="Technology, AI, software development and digital solutions designed to move businesses forward.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sanchesolutions.ca/">
+  <meta property="og:site_name" content="Sanche Solutions">
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Sanche Solutions">
+  <meta name="twitter:description" content="Innovate. Build. Grow. Technology solutions for tomorrow's businesses.">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <style>
     :root {
-      --navy: #0b1730;
+      --navy: #08172e;
+      --navy-light: #102748;
       --blue: #087ee8;
+      --blue-dark: #0565c0;
       --cyan: #36c6f4;
       --white: #ffffff;
-      --light: #f4f8fc;
-      --muted: #64718a;
-      --border: #dce5f0;
+      --light: #f4f8fd;
+      --muted: #65738a;
+      --border: #e1e9f3;
+      --shadow: 0 20px 60px rgba(8, 23, 46, .08);
+      --radius: 12px;
     }
 
     * {
@@ -36,13 +51,19 @@
 
     html {
       scroll-behavior: smooth;
+      scroll-padding-top: 90px;
     }
 
     body {
       font-family: 'DM Sans', sans-serif;
       color: var(--navy);
       background: var(--white);
-      line-height: 1.6;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    body, button, a {
+      -webkit-tap-highlight-color: transparent;
     }
 
     a {
@@ -50,9 +71,12 @@
       color: inherit;
     }
 
+    button {
+      font: inherit;
+    }
+
     .container {
-      width: 86%;
-      max-width: 1250px;
+      width: min(1180px, 88%);
       margin: auto;
     }
 
@@ -64,35 +88,38 @@
       align-items: center;
       justify-content: space-between;
       padding: 0 7%;
-      background: white;
-      border-bottom: 1px solid #edf1f6;
+      background: rgba(255,255,255,.96);
+      backdrop-filter: blur(15px);
+      border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      z-index: 100;
+      z-index: 1000;
     }
 
     .logo {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 12px;
-      font-family: Manrope, sans-serif;
+      font-family: 'Manrope', sans-serif;
       font-weight: 800;
-      font-size: 17px;
-      letter-spacing: 1px;
+      font-size: 16px;
+      letter-spacing: .8px;
+      white-space: nowrap;
     }
 
     .logo-icon {
-      width: 39px;
-      height: 39px;
-      background: linear-gradient(135deg, var(--navy), var(--blue));
-      color: white;
+      width: 42px;
+      height: 42px;
       display: grid;
       place-items: center;
-      border-radius: 10px;
+      color: white;
       font-size: 25px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--navy), var(--blue));
+      box-shadow: 0 5px 15px rgba(8,126,232,.22);
     }
 
-    .logo span:last-child {
+    .logo span {
       color: var(--blue);
     }
 
@@ -104,8 +131,8 @@
 
     nav a {
       font-size: 13px;
-      font-weight: 600;
-      color: #536079;
+      font-weight: 700;
+      color: #526079;
       transition: .2s;
     }
 
@@ -113,54 +140,124 @@
       color: var(--blue);
     }
 
-    .nav-button {
-      padding: 11px 18px;
-      background: var(--navy);
+    nav .nav-button {
       color: white;
-      border-radius: 4px;
+      background: var(--navy);
+      padding: 12px 20px;
+      border-radius: 6px;
+    }
+
+    nav .nav-button:hover {
+      color: white;
+      background: var(--blue);
     }
 
     .menu-toggle {
       display: none;
       border: 0;
       background: none;
+      font-size: 28px;
       color: var(--navy);
-      font-size: 27px;
       cursor: pointer;
+    }
+
+    /* BUTTONS */
+
+    .button {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding: 15px 24px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      transition: .25s;
+    }
+
+    .button-primary {
+      color: white;
+      background: var(--blue);
+      box-shadow: 0 8px 22px rgba(8,126,232,.2);
+    }
+
+    .button-primary:hover {
+      background: var(--blue-dark);
+      transform: translateY(-3px);
+    }
+
+    .button-secondary {
+      color: var(--navy);
+      background: white;
+      border: 1px solid var(--border);
+    }
+
+    .button-secondary:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      transform: translateY(-3px);
     }
 
     /* HERO */
 
     .hero {
-      min-height: 640px;
-      padding: 100px 7%;
+      min-height: 680px;
+      padding: 115px 7%;
       display: flex;
       align-items: center;
-      background:
-        radial-gradient(circle at 80% 45%, #d9efff 0%, transparent 36%),
-        linear-gradient(110deg, white, #f4f9ff);
+      position: relative;
       overflow: hidden;
+      background:
+        radial-gradient(circle at 85% 30%, rgba(54,198,244,.17), transparent 28%),
+        radial-gradient(circle at 75% 85%, rgba(8,126,232,.12), transparent 35%),
+        linear-gradient(120deg, #fff 15%, #f1f7ff 100%);
+    }
+
+    .hero::after {
+      content: "S";
+      position: absolute;
+      right: 7%;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: 'Manrope', sans-serif;
+      font-size: clamp(250px, 38vw, 520px);
+      line-height: 1;
+      font-weight: 800;
+      color: rgba(8,126,232,.035);
+      pointer-events: none;
     }
 
     .hero-content {
-      max-width: 720px;
+      max-width: 760px;
+      position: relative;
+      z-index: 2;
     }
 
     .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
       color: var(--blue);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 2px;
-      margin-bottom: 25px;
+      margin-bottom: 27px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 27px;
+      height: 2px;
+      background: var(--cyan);
     }
 
     .hero h1 {
-      font-family: Manrope, sans-serif;
-      font-size: clamp(50px, 7vw, 85px);
-      line-height: 1.05;
+      font-family: 'Manrope', sans-serif;
+      font-size: clamp(52px, 7vw, 88px);
+      line-height: 1.04;
       letter-spacing: -4px;
       font-weight: 800;
-      margin-bottom: 25px;
+      margin-bottom: 28px;
     }
 
     .hero h1 span {
@@ -168,47 +265,25 @@
     }
 
     .hero p {
+      max-width: 600px;
       color: var(--muted);
       font-size: 17px;
-      max-width: 570px;
-      line-height: 1.8;
+      line-height: 1.9;
     }
 
     .hero-buttons {
       display: flex;
-      gap: 20px;
-      margin-top: 35px;
+      gap: 15px;
       flex-wrap: wrap;
+      margin-top: 36px;
     }
 
-    .button {
-      display: inline-block;
-      padding: 15px 23px;
+    .hero-note {
+      margin-top: 45px;
+      font-size: 12px;
       font-weight: 700;
-      font-size: 13px;
-      border-radius: 4px;
-      transition: .2s;
-    }
-
-    .button-primary {
-      background: var(--navy);
-      color: white;
-    }
-
-    .button-primary:hover {
-      background: var(--blue);
-      transform: translateY(-2px);
-    }
-
-    .button-secondary {
-      border: 1px solid var(--border);
-      color: var(--navy);
-      background: white;
-    }
-
-    .button-secondary:hover {
-      border-color: var(--blue);
-      color: var(--blue);
+      color: #8290a5;
+      letter-spacing: 1px;
     }
 
     /* BRAND STRIP */
@@ -216,13 +291,13 @@
     .brand-strip {
       background: var(--navy);
       color: white;
-      padding: 18px 7%;
+      padding: 23px 7%;
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 15px;
+      gap: 18px;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 2px;
     }
 
@@ -230,41 +305,38 @@
       color: var(--cyan);
     }
 
-    /* GENERAL SECTIONS */
-
-    section {
-      scroll-margin-top: 85px;
-    }
+    /* SECTIONS */
 
     .section {
-      padding: 110px 7%;
+      padding: 110px 0;
     }
 
     .section-label {
       color: var(--blue);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 2px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
 
     .section-title {
-      font-family: Manrope, sans-serif;
-      font-size: clamp(34px, 4vw, 52px);
+      font-family: 'Manrope', sans-serif;
+      font-size: clamp(35px, 4.5vw, 54px);
       line-height: 1.15;
       letter-spacing: -2px;
-      margin-bottom: 25px;
+      font-weight: 800;
+      margin-bottom: 24px;
     }
 
     .section-title span {
-      color: #8492a8;
+      color: #8997aa;
     }
 
     .section-description {
+      max-width: 650px;
       color: var(--muted);
-      max-width: 620px;
       font-size: 15px;
-      line-height: 1.9;
+      line-height: 1.95;
     }
 
     /* ABOUT */
@@ -272,42 +344,59 @@
     .about-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 80px;
+      gap: 85px;
       align-items: center;
     }
 
     .about-panel {
-      background: var(--navy);
+      padding: 52px;
+      border-radius: var(--radius);
+      background:
+        radial-gradient(circle at 100% 0%, rgba(54,198,244,.18), transparent 40%),
+        linear-gradient(140deg, var(--navy), var(--navy-light));
       color: white;
-      padding: 45px;
       position: relative;
       overflow: hidden;
-      border-radius: 5px;
+      box-shadow: var(--shadow);
     }
 
     .about-panel::after {
       content: "S";
       position: absolute;
-      right: -15px;
-      bottom: -85px;
-      font-family: Manrope, sans-serif;
-      font-size: 270px;
+      right: -20px;
+      bottom: -100px;
+      font-family: 'Manrope', sans-serif;
+      font-size: 290px;
       font-weight: 800;
-      color: #ffffff0c;
+      line-height: 1;
+      color: rgba(255,255,255,.035);
     }
 
     .about-panel h3 {
-      font-family: Manrope, sans-serif;
-      font-size: 27px;
-      margin-bottom: 15px;
       position: relative;
       z-index: 1;
+      font-family: 'Manrope', sans-serif;
+      font-size: 29px;
+      line-height: 1.3;
+      margin-bottom: 20px;
     }
 
     .about-panel p {
-      color: #b9c7dc;
+      position: relative;
+      z-index: 1;
+      color: #bdcce0;
       font-size: 14px;
-      line-height: 1.9;
+      line-height: 2;
+    }
+
+    .about-highlight {
+      margin-top: 30px;
+      padding-top: 25px;
+      border-top: 1px solid rgba(255,255,255,.14);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1px;
       position: relative;
       z-index: 1;
     }
@@ -319,51 +408,54 @@
     }
 
     .services-header {
-      margin-bottom: 45px;
+      margin-bottom: 48px;
     }
 
     .service-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
     }
 
     .service-card {
+      padding: 34px;
       background: white;
-      padding: 32px;
-      border: 1px solid #e5ebf3;
-      border-radius: 5px;
-      transition: .25s;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: .3s;
+      min-height: 290px;
     }
 
     .service-card:hover {
-      transform: translateY(-5px);
-      border-color: #8dcaff;
-      box-shadow: 0 15px 35px #12345610;
+      transform: translateY(-7px);
+      border-color: #9acfff;
+      box-shadow: var(--shadow);
     }
 
     .service-icon {
-      width: 48px;
-      height: 48px;
+      width: 53px;
+      height: 53px;
       display: grid;
       place-items: center;
+      border-radius: 12px;
       background: #eaf5ff;
       color: var(--blue);
-      font-size: 23px;
-      border-radius: 8px;
-      margin-bottom: 24px;
+      font-size: 25px;
+      font-weight: 700;
+      margin-bottom: 26px;
     }
 
     .service-card h3 {
-      font-family: Manrope, sans-serif;
-      font-size: 21px;
-      margin-bottom: 12px;
+      font-family: 'Manrope', sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 13px;
     }
 
     .service-card p {
       color: var(--muted);
-      font-size: 14px;
-      line-height: 1.8;
+      font-size: 13px;
+      line-height: 1.9;
     }
 
     .service-link {
@@ -371,7 +463,11 @@
       margin-top: 22px;
       color: var(--blue);
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
+    }
+
+    .service-link:hover {
+      color: var(--blue-dark);
     }
 
     /* APPROACH */
@@ -379,6 +475,8 @@
     .approach {
       background: var(--navy);
       color: white;
+      position: relative;
+      overflow: hidden;
     }
 
     .approach .section-label {
@@ -397,69 +495,101 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 30px;
-      margin-top: 55px;
+      margin-top: 65px;
     }
 
     .step {
-      border-top: 1px solid #34435c;
       padding-top: 25px;
+      border-top: 1px solid #34445f;
     }
 
     .step-number {
       color: var(--cyan);
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
     }
 
     .step h3 {
-      font-family: Manrope, sans-serif;
+      font-family: 'Manrope', sans-serif;
       font-size: 20px;
-      margin: 20px 0 10px;
+      margin: 22px 0 12px;
     }
 
     .step p {
-      color: #aab8cc;
+      color: #adbbce;
       font-size: 13px;
-      line-height: 1.8;
+      line-height: 1.9;
+    }
+
+    /* WHY US */
+
+    .why-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 35px;
+      margin-top: 45px;
+    }
+
+    .why-item {
+      padding: 25px 0;
+      border-top: 2px solid var(--border);
+    }
+
+    .why-item h3 {
+      font-family: 'Manrope', sans-serif;
+      font-size: 19px;
+      margin-bottom: 12px;
+    }
+
+    .why-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.9;
     }
 
     /* CONTACT */
 
     .contact {
-      background: #f3f8fd;
+      background: #f1f7fd;
     }
 
     .contact-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 60px;
+      gap: 75px;
       align-items: center;
     }
 
     .contact-card {
       background: white;
-      padding: 38px;
+      padding: 42px;
       border: 1px solid var(--border);
-      border-radius: 5px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
     }
 
     .contact-item {
-      margin-bottom: 23px;
+      margin-bottom: 25px;
+    }
+
+    .contact-item:last-child {
+      margin-bottom: 0;
     }
 
     .contact-item small {
       display: block;
-      color: var(--muted);
+      color: #8492a6;
       font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 1.5px;
+      font-weight: 800;
+      letter-spacing: 1.6px;
       margin-bottom: 7px;
     }
 
     .contact-item a,
     .contact-item strong {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 800;
       color: var(--navy);
       overflow-wrap: anywhere;
     }
@@ -471,15 +601,46 @@
     .contact-divider {
       height: 1px;
       background: var(--border);
-      margin: 25px 0;
+      margin: 28px 0;
+    }
+
+    .contact-small {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 15px;
+    }
+
+    /* FINAL CTA */
+
+    .final-cta {
+      padding: 85px 7%;
+      text-align: center;
+      color: white;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(54,198,244,.2), transparent 55%),
+        var(--navy);
+    }
+
+    .final-cta h2 {
+      font-family: 'Manrope', sans-serif;
+      font-size: clamp(32px, 4vw, 48px);
+      line-height: 1.2;
+      margin-bottom: 18px;
+    }
+
+    .final-cta p {
+      color: #b9c7dc;
+      max-width: 550px;
+      margin: 0 auto 28px;
+      font-size: 14px;
     }
 
     /* FOOTER */
 
     footer {
-      background: #071226;
+      background: #061124;
       color: white;
-      padding: 35px 7%;
+      padding: 38px 7%;
     }
 
     .footer-content {
@@ -487,7 +648,7 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 20px;
+      gap: 25px;
     }
 
     footer p {
@@ -495,25 +656,40 @@
       font-size: 11px;
     }
 
-    footer a {
+    footer a:not(.logo) {
       color: var(--cyan);
     }
 
-    /* MOBILE */
+    .footer-links {
+      display: flex;
+      gap: 22px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      font-weight: 700;
+    }
 
-    @media(max-width: 850px) {
+    /* ACCESSIBILITY */
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 4px;
+    }
+
+    /* RESPONSIVE */
+
+    @media(max-width: 950px) {
+      .service-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
       .about-grid,
       .contact-grid {
-        grid-template-columns: 1fr;
-        gap: 35px;
+        gap: 40px;
       }
 
       .steps {
         grid-template-columns: repeat(2, 1fr);
-      }
-
-      .hero {
-        min-height: 560px;
       }
     }
 
@@ -521,6 +697,16 @@
       header {
         height: 72px;
         padding: 0 6%;
+      }
+
+      .logo {
+        font-size: 14px;
+        gap: 9px;
+      }
+
+      .logo-icon {
+        width: 37px;
+        height: 37px;
       }
 
       .menu-toggle {
@@ -533,24 +719,40 @@
         top: 72px;
         left: 0;
         width: 100%;
-        background: white;
+        padding: 25px 7%;
         flex-direction: column;
-        padding: 25px;
-        gap: 22px;
+        align-items: stretch;
+        gap: 20px;
+        background: white;
         border-bottom: 1px solid var(--border);
+        box-shadow: 0 15px 25px rgba(8,23,46,.08);
       }
 
       nav.active {
         display: flex;
       }
 
+      nav a {
+        padding: 5px 0;
+      }
+
+      nav .nav-button {
+        text-align: center;
+        padding: 13px;
+      }
+
       .hero {
-        padding: 80px 7%;
-        min-height: 570px;
+        min-height: 590px;
+        padding: 85px 7%;
+      }
+
+      .hero::after {
+        right: -35px;
+        font-size: 300px;
       }
 
       .hero h1 {
-        font-size: 56px;
+        font-size: 57px;
         letter-spacing: -3px;
       }
 
@@ -558,31 +760,70 @@
         font-size: 15px;
       }
 
+      .hero-buttons {
+        gap: 12px;
+      }
+
+      .button {
+        padding: 14px 17px;
+      }
+
+      .brand-strip {
+        justify-content: center;
+        gap: 17px;
+        font-size: 9px;
+        text-align: center;
+      }
+
       .section {
-        padding: 80px 7%;
+        padding: 80px 0;
+      }
+
+      .about-grid,
+      .contact-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .about-panel {
+        padding: 35px;
       }
 
       .service-grid {
         grid-template-columns: 1fr;
       }
 
-      .steps {
-        grid-template-columns: 1fr 1fr;
-        gap: 25px;
+      .service-card {
+        min-height: auto;
       }
 
-      .brand-strip {
-        font-size: 9px;
+      .steps {
+        grid-template-columns: 1fr 1fr;
+        gap: 28px 20px;
+      }
+
+      .why-grid {
+        grid-template-columns: 1fr;
         gap: 10px;
       }
 
       .contact-card {
-        padding: 25px;
+        padding: 28px;
       }
 
       .footer-content {
         flex-direction: column;
         align-items: flex-start;
+      }
+    }
+
+    @media(prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *, *::before, *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
       }
     }
   </style>
@@ -593,365 +834,482 @@
   <!-- HEADER -->
 
   <header>
-    <a href="#home" class="logo">
+    <a href="#home" class="logo" aria-label="Sanche Solutions home">
       <div class="logo-icon">S</div>
       <div>SANCHE <span>SOLUTIONS</span></div>
     </a>
 
-    <button class="menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false">
+    <button
+      class="menu-toggle"
+      id="menuToggle"
+      aria-label="Open navigation"
+      aria-expanded="false"
+      aria-controls="navigation"
+      type="button">
       ☰
     </button>
 
-    <nav id="navigation">
+    <nav id="navigation" aria-label="Main navigation">
       <a href="#home">Home</a>
       <a href="#about">About</a>
       <a href="#services">Services</a>
       <a href="#approach">Our Approach</a>
-      <a href="#contact" class="nav-button">Contact Us ↗</a>
+      <a href="#contact" class="nav-button">Let's Talk ↗</a>
     </nav>
   </header>
 
-  <!-- HERO -->
+  <main>
 
-  <section class="hero" id="home">
-    <div class="hero-content">
+    <!-- HERO -->
 
-      <div class="eyebrow">
-        TECHNOLOGY · SOFTWARE · CONNECTIVITY
-      </div>
+    <section class="hero" id="home">
+      <div class="hero-content">
 
-      <h1>
-        Ideas into<br>
-        <span>solutions.</span>
-      </h1>
+        <div class="eyebrow">
+          TECHNOLOGY · AI · SOFTWARE · CONNECTIVITY
+        </div>
 
-      <p>
-        Technology should move your business forward.
-        Sanche Solutions brings together web development,
-        artificial intelligence, software development,
-        and telecommunications to help make that happen.
-      </p>
-
-      <div class="hero-buttons">
-        <a href="#contact" class="button button-primary">
-          Start a Conversation ↗
-        </a>
-
-        <a href="#services" class="button button-secondary">
-          Explore Services ↓
-        </a>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- BRAND STRIP -->
-
-  <div class="brand-strip">
-    <div>INNOVATE <span>•</span></div>
-    <div>BUILD <span>•</span></div>
-    <div>GROW <span>•</span></div>
-    <div>ALBERTA, CANADA</div>
-  </div>
-
-  <!-- ABOUT -->
-
-  <section class="section" id="about">
-    <div class="container about-grid">
-
-      <div>
-        <div class="section-label">01 / WHO WE ARE</div>
-
-        <h2 class="section-title">
-          One partner.<br>
-          <span>Multiple ways forward.</span>
-        </h2>
-
-        <p class="section-description">
-          Sanche Solutions is a technology-focused business
-          helping individuals, entrepreneurs, and organizations
-          solve real problems through practical digital and
-          technical solutions.
-          <br><br>
-          Whether you need a professional website, custom
-          software, AI integration, or telecommunications
-          expertise, we focus on understanding your goals
-          and building solutions with purpose.
-        </p>
-      </div>
-
-      <div class="about-panel">
-        <h3>Technology that works for you.</h3>
+        <h1>
+          Ideas into<br>
+          <span>solutions.</span>
+        </h1>
 
         <p>
-          Our vision is to make modern technology more
-          accessible, practical, and useful for businesses
-          of every size.
-          <br><br>
-          We believe in innovation, continuous improvement,
-          honest communication, and solutions built around
-          real-world needs.
+          We bring technology and business together.
+          From web development and artificial intelligence
+          to custom software and telecommunications,
+          Sanche Solutions helps turn ideas into practical
+          digital solutions.
         </p>
+
+        <div class="hero-buttons">
+          <a href="#contact" class="button button-primary">
+            Start a Conversation ↗
+          </a>
+
+          <a href="#services" class="button button-secondary">
+            Explore Our Services ↓
+          </a>
+        </div>
+
+        <div class="hero-note">
+          BUILT WITH PURPOSE. DESIGNED FOR WHAT'S NEXT.
+        </div>
+
       </div>
+    </section>
 
+    <!-- BRAND STRIP -->
+
+    <div class="brand-strip">
+      <div>INNOVATE <span>•</span></div>
+      <div>BUILD <span>•</span></div>
+      <div>GROW <span>•</span></div>
+      <div>ALBERTA, CANADA</div>
     </div>
-  </section>
 
-  <!-- SERVICES -->
+    <!-- ABOUT -->
 
-  <section class="section services" id="services">
-    <div class="container">
+    <section class="section" id="about">
+      <div class="container about-grid">
 
-      <div class="services-header">
-        <div class="section-label">02 / OUR SERVICES</div>
+        <div>
+          <div class="section-label">01 / WHO WE ARE</div>
+
+          <h2 class="section-title">
+            One partner.<br>
+            <span>Multiple ways forward.</span>
+          </h2>
+
+          <p class="section-description">
+            Sanche Solutions is an Alberta-based technology
+            business focused on helping entrepreneurs,
+            individuals and organizations solve real-world
+            challenges through digital and technical solutions.
+
+            <br><br>
+
+            We combine software development, AI technologies,
+            digital business tools and telecommunications
+            knowledge to help turn ideas into working solutions.
+
+            <br><br>
+
+            Our focus is simple: understand the problem,
+            choose the right technology and build something useful.
+          </p>
+        </div>
+
+        <div class="about-panel">
+          <h3>Technology that works for you.</h3>
+
+          <p>
+            We believe modern technology should be practical,
+            accessible and built around real business needs.
+
+            <br><br>
+
+            From an entrepreneur launching a new idea to a
+            business looking to improve its digital operations,
+            our goal is to make technology easier to understand,
+            implement and use.
+
+            <br><br>
+
+            Innovation means more when it creates something
+            people can actually use.
+          </p>
+
+          <div class="about-highlight">
+            INNOVATE. BUILD. GROW.
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- SERVICES -->
+
+    <section class="section services" id="services">
+      <div class="container">
+
+        <div class="services-header">
+          <div class="section-label">02 / WHAT WE DO</div>
+
+          <h2 class="section-title">
+            Technology for<br>
+            <span>what comes next.</span>
+          </h2>
+
+          <p class="section-description">
+            We provide flexible technology services that help
+            businesses develop their ideas, improve operations
+            and build for the future.
+          </p>
+        </div>
+
+        <div class="service-grid">
+
+          <article class="service-card">
+            <div class="service-icon">⌘</div>
+
+            <h3>Web Development</h3>
+
+            <p>
+              Professional business websites, landing pages,
+              custom web applications and digital platforms
+              designed to establish your online presence.
+            </p>
+
+            <a href="#contact" class="service-link">
+              Discuss a Project →
+            </a>
+          </article>
+
+          <article class="service-card">
+            <div class="service-icon">✳</div>
+
+            <h3>AI & Automation</h3>
+
+            <p>
+              Artificial intelligence integrations,
+              intelligent digital tools, workflow automation
+              and practical AI-powered business solutions.
+            </p>
+
+            <a href="#contact" class="service-link">
+              Explore AI Solutions →
+            </a>
+          </article>
+
+          <article class="service-card">
+            <div class="service-icon">☁</div>
+
+            <h3>SaaS Development</h3>
+
+            <p>
+              Custom software platforms, subscription-based
+              applications, digital products and scalable
+              technology solutions.
+            </p>
+
+            <a href="#contact" class="service-link">
+              Build Your Idea →
+            </a>
+          </article>
+
+          <article class="service-card">
+            <div class="service-icon">⌁</div>
+
+            <h3>Telecommunications</h3>
+
+            <p>
+              Fibre optic technology, FTTH infrastructure,
+              structured cabling, network connectivity
+              and telecommunications expertise.
+            </p>
+
+            <a href="#contact" class="service-link">
+              Discuss Technical Services →
+            </a>
+          </article>
+
+          <article class="service-card">
+            <div class="service-icon">◈</div>
+
+            <h3>Digital Solutions</h3>
+
+            <p>
+              Business tools, digital integrations,
+              productivity systems, online platforms
+              and customized technology services.
+            </p>
+
+            <a href="#contact" class="service-link">
+              Find a Solution →
+            </a>
+          </article>
+
+          <article class="service-card">
+            <div class="service-icon">↗</div>
+
+            <h3>Technical Consulting</h3>
+
+            <p>
+              Technology planning, software guidance,
+              digital strategy and practical technical
+              support for your next project.
+            </p>
+
+            <a href="#contact" class="service-link">
+              Let's Talk →
+            </a>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- APPROACH -->
+
+    <section class="section approach" id="approach">
+      <div class="container">
+
+        <div class="section-label">03 / OUR APPROACH</div>
 
         <h2 class="section-title">
-          Technology for<br>
-          <span>what comes next.</span>
+          Clear thinking.<br>
+          <span>Purposeful building.</span>
         </h2>
 
         <p class="section-description">
-          Flexible technology services designed to help
-          businesses innovate, operate efficiently,
-          and grow.
+          Every successful project starts with understanding
+          the problem and ends with a solution designed
+          to deliver meaningful value.
         </p>
+
+        <div class="steps">
+
+          <div class="step">
+            <div class="step-number">01 / DISCOVER</div>
+            <h3>Understand</h3>
+            <p>
+              We learn about your business, your objectives
+              and the challenges you want to solve.
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-number">02 / STRATEGY</div>
+            <h3>Plan</h3>
+            <p>
+              We identify the right technology and develop
+              a practical direction for your project.
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-number">03 / EXECUTION</div>
+            <h3>Build</h3>
+            <p>
+              We focus on thoughtful development,
+              quality execution and clear communication.
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-number">04 / EVOLUTION</div>
+            <h3>Improve</h3>
+            <p>
+              We identify opportunities to refine,
+              expand and improve your solutions over time.
+            </p>
+          </div>
+
+        </div>
       </div>
+    </section>
 
-      <div class="service-grid">
+    <!-- WHY SANCHЕ SOLUTIONS -->
 
-        <article class="service-card">
-          <div class="service-icon">⌘</div>
+    <section class="section">
+      <div class="container">
 
-          <h3>Web Development</h3>
-
-          <p>
-            Professional websites, custom web applications,
-            landing pages, and digital tools built around
-            your business objectives.
-          </p>
-
-          <a href="#contact" class="service-link">
-            Discuss a Project →
-          </a>
-        </article>
-
-        <article class="service-card">
-          <div class="service-icon">✳</div>
-
-          <h3>AI & Automation</h3>
-
-          <p>
-            AI integrations, intelligent tools, workflow
-            automation, and practical solutions that
-            improve digital productivity.
-          </p>
-
-          <a href="#contact" class="service-link">
-            Explore AI Solutions →
-          </a>
-        </article>
-
-        <article class="service-card">
-          <div class="service-icon">☁</div>
-
-          <h3>SaaS Development</h3>
-
-          <p>
-            Custom software platforms, subscription-based
-            applications, product development, and
-            solutions designed to scale.
-          </p>
-
-          <a href="#contact" class="service-link">
-            Build Your Idea →
-          </a>
-        </article>
-
-        <article class="service-card">
-          <div class="service-icon">⌁</div>
-
-          <h3>Telecommunications</h3>
-
-          <p>
-            Telecommunications expertise covering fibre
-            optics, FTTH, structured cabling, connectivity,
-            and network infrastructure.
-          </p>
-
-          <a href="#contact" class="service-link">
-            Discuss Technical Services →
-          </a>
-        </article>
-
-        <article class="service-card">
-          <div class="service-icon">◈</div>
-
-          <h3>Digital Solutions</h3>
-
-          <p>
-            Business tools, digital integrations,
-            productivity solutions, and customized
-            technology services.
-          </p>
-
-          <a href="#contact" class="service-link">
-            Find a Solution →
-          </a>
-        </article>
-
-        <article class="service-card">
-          <div class="service-icon">↗</div>
-
-          <h3>Technical Consulting</h3>
-
-          <p>
-            Technology planning, software guidance,
-            digital strategy, and practical technical
-            support for your next project.
-          </p>
-
-          <a href="#contact" class="service-link">
-            Let's Talk →
-          </a>
-        </article>
-
-      </div>
-    </div>
-  </section>
-
-  <!-- APPROACH -->
-
-  <section class="section approach" id="approach">
-    <div class="container">
-
-      <div class="section-label">03 / OUR APPROACH</div>
-
-      <h2 class="section-title">
-        Clear thinking.<br>
-        <span>Purposeful building.</span>
-      </h2>
-
-      <p class="section-description">
-        Every successful project starts with understanding
-        the problem and ends with a solution that delivers value.
-      </p>
-
-      <div class="steps">
-
-        <div class="step">
-          <div class="step-number">01</div>
-          <h3>Understand</h3>
-          <p>
-            We learn about your business, your goals,
-            and the challenges you want to solve.
-          </p>
-        </div>
-
-        <div class="step">
-          <div class="step-number">02</div>
-          <h3>Plan</h3>
-          <p>
-            We develop a clear strategy and identify
-            the right technology for the project.
-          </p>
-        </div>
-
-        <div class="step">
-          <div class="step-number">03</div>
-          <h3>Build</h3>
-          <p>
-            We focus on practical development,
-            quality execution, and communication.
-          </p>
-        </div>
-
-        <div class="step">
-          <div class="step-number">04</div>
-          <h3>Improve</h3>
-          <p>
-            We identify opportunities to refine,
-            expand, and improve your solutions.
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </section>
-
-  <!-- CONTACT -->
-
-  <section class="section contact" id="contact">
-    <div class="container contact-grid">
-
-      <div>
-        <div class="section-label">04 / GET IN TOUCH</div>
+        <div class="section-label">04 / WHY SANСHE SOLUTIONS</div>
 
         <h2 class="section-title">
-          Have an idea?<br>
-          <span>Let's make it real.</span>
+          Practical technology.<br>
+          <span>Real-world thinking.</span>
         </h2>
 
         <p class="section-description">
-          Have a project in mind?
-          Looking for a technology partner?
-          Need help bringing an idea to life?
-          <br><br>
-          Get in touch with Sanche Solutions.
-          Let's start a conversation.
+          Technology should solve problems, not create more of them.
+          Our approach is built around practical thinking,
+          continuous learning and purposeful development.
         </p>
 
-        <br>
+        <div class="why-grid">
 
-        <a href="mailto:byronsanche@zohomailcloud.ca"
-           class="button button-primary">
-          Send an Email ↗
+          <div class="why-item">
+            <h3>Solutions First</h3>
+            <p>
+              We focus on understanding what needs to be achieved
+              before deciding which technology to use.
+            </p>
+          </div>
+
+          <div class="why-item">
+            <h3>Multiple Disciplines</h3>
+            <p>
+              We bring together digital development, AI,
+              software and telecommunications knowledge.
+            </p>
+          </div>
+
+          <div class="why-item">
+            <h3>Built for Growth</h3>
+            <p>
+              We believe in adaptable solutions that can evolve
+              as businesses, ideas and technologies change.
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+
+    <section class="section contact" id="contact">
+      <div class="container contact-grid">
+
+        <div>
+          <div class="section-label">05 / GET IN TOUCH</div>
+
+          <h2 class="section-title">
+            Have an idea?<br>
+            <span>Let's make it real.</span>
+          </h2>
+
+          <p class="section-description">
+            Have a project in mind? Looking for a technology
+            partner? Need help developing a website,
+            integrating AI or building a digital product?
+
+            <br><br>
+
+            Get in touch with Sanche Solutions.
+            Tell us what you're working on and let's
+            start a conversation.
+          </p>
+
+          <br>
+
+          <a
+            href="mailto:sanchesolutions@zohomailcloud.ca?subject=Sanche%20Solutions%20Project%20Inquiry"
+            class="button button-primary">
+            Send an Email ↗
+          </a>
+
+          <p class="contact-small">
+            We welcome project inquiries and business discussions.
+          </p>
+        </div>
+
+        <div class="contact-card">
+
+          <div class="contact-item">
+            <small>PHONE</small>
+            <a href="tel:+17802679673">
+              780-267-9673
+            </a>
+          </div>
+
+          <div class="contact-item">
+            <small>BUSINESS EMAIL</small>
+            <a href="mailto:sanchesolutions@zohomailcloud.ca">
+              sanchesolutions@zohomailcloud.ca
+            </a>
+          </div>
+
+          <div class="contact-item">
+            <small>WEBSITE</small>
+            <a href="https://sanchesolutions.ca">
+              sanchesolutions.ca
+            </a>
+          </div>
+
+          <div class="contact-item">
+            <small>LOCATION</small>
+            <strong>Alberta, Canada</strong>
+          </div>
+
+          <div class="contact-divider"></div>
+
+          <div class="contact-item">
+            <small>BUSINESS</small>
+            <strong>Sanche Solutions</strong>
+          </div>
+
+          <div class="contact-item">
+            <small>OUR MISSION</small>
+            <strong>Innovate. Build. Grow.</strong>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+
+    <section class="final-cta">
+      <div class="container">
+
+        <h2>Let's build something meaningful.</h2>
+
+        <p>
+          The next great idea starts with a conversation.
+          Connect with Sanche Solutions and take the next step.
+        </p>
+
+        <a
+          href="mailto:sanchesolutions@zohomailcloud.ca"
+          class="button button-primary">
+          Contact Sanche Solutions ↗
         </a>
-      </div>
-
-      <div class="contact-card">
-
-        <div class="contact-item">
-          <small>PHONE</small>
-          <a href="tel:+17802679673">
-            780-267-9673
-          </a>
-        </div>
-
-        <div class="contact-item">
-          <small>EMAIL</small>
-          <a href="mailto:byronsanche@zohomailcloud.ca">
-            byronsanche@zohomailcloud.ca
-          </a>
-        </div>
-
-        <div class="contact-item">
-          <small>LOCATION</small>
-          <strong>Alberta, Canada</strong>
-        </div>
-
-        <div class="contact-divider"></div>
-
-        <div class="contact-item">
-          <small>BUSINESS</small>
-          <strong>Sanche Solutions</strong>
-        </div>
-
-        <div class="contact-item">
-          <small>OUR MOTTO</small>
-          <strong>Innovate. Build. Grow.</strong>
-        </div>
 
       </div>
+    </section>
 
-    </div>
-  </section>
+  </main>
 
   <!-- FOOTER -->
 
   <footer>
     <div class="footer-content">
 
-      <a href="#home" class="logo">
+      <a href="#home" class="logo" aria-label="Sanche Solutions home">
         <div class="logo-icon">S</div>
         <div>SANCHE <span>SOLUTIONS</span></div>
       </a>
@@ -961,11 +1319,12 @@
         All rights reserved.
       </p>
 
-      <p>
-        <a href="mailto:byronsanche@zohomailcloud.ca">
-          Contact Us ↗
-        </a>
-      </p>
+      <div class="footer-links">
+        <a href="#about">About</a>
+        <a href="#services">Services</a>
+        <a href="#contact">Contact</a>
+        <a href="mailto:sanchesolutions@zohomailcloud.ca">Email ↗</a>
+      </div>
 
     </div>
   </footer>
@@ -978,19 +1337,24 @@
 
     menuToggle.addEventListener("click", function () {
       const isOpen = navigation.classList.toggle("active");
-      menuToggle.setAttribute("aria-expanded", isOpen);
+
+      menuToggle.setAttribute("aria-expanded", String(isOpen));
+
       menuToggle.setAttribute(
         "aria-label",
         isOpen ? "Close navigation" : "Open navigation"
       );
+
       menuToggle.textContent = isOpen ? "✕" : "☰";
     });
 
     document.querySelectorAll("#navigation a").forEach(function (link) {
       link.addEventListener("click", function () {
         navigation.classList.remove("active");
+
         menuToggle.setAttribute("aria-expanded", "false");
         menuToggle.setAttribute("aria-label", "Open navigation");
+
         menuToggle.textContent = "☰";
       });
     });
