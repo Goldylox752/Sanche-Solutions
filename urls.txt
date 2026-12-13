@@ -1,9 +1,7 @@
-Sanche Solutions - Alberta Contractor Prospect URLs
+# Sanche Solutions - Alberta Contractor Prospect URLs
+# Leduc | Nisku | Edmonton | Acheson | Sherwood Park
 
-Leduc | Nisku | Edmonton | Acheson | Sherwood Park
-
-Electrical, Low-Voltage & Telecommunications
-
+# Electrical, Low-Voltage & Telecommunications
 https://gopolar.ca/
 https://www.lockhillenergyservices.ca/
 https://mnrelectric.ca/
@@ -12,27 +10,22 @@ https://www.ljsystems.ca/
 https://www.highline.ca/
 https://www.chemco.com/
 
-Civil, Hydrovac & Directional Drilling
-
+# Civil, Hydrovac & Directional Drilling
 https://ckbconstruction.com/
 https://www.pointswestmechanical.ca/
 https://www.strathconaexcavating.ca/
 https://mackvac.com/
 https://sierrahydrovac.com/
 
-Additional Civil & Underground Utility Prospects
-
+# Additional Civil & Underground Utility Prospects
 https://www.thecrossingcompany.com/
 https://www.utilidril.com/
 https://www.doublestardrilling.com/
 
-Mechanical, Plumbing & Industrial Services
-
-https://www.pointswestmechanical.ca/
+# Mechanical, Plumbing & Industrial Services
 https://www.carmichaelengineering.com/
 
-Additional Contractor Research
-
+# Additional Contractor Research
 https://www.jatec.com/
 https://www.cdncontrols.ca/
 https://www.westernpacificenterprises.com/
