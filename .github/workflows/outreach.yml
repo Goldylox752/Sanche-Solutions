@@ -37,6 +37,9 @@ jobs:
         env:
           ENABLE_OUTREACH: ${{ vars.ENABLE_OUTREACH || 'false' }}
           ENABLE_REPLY_CHECK: ${{ vars.ENABLE_REPLY_CHECK || 'false' }}
+          ENABLE_FOLLOWUP: ${{ vars.ENABLE_FOLLOWUP || 'false' }}
+          FOLLOWUP_DELAY_DAYS: ${{ vars.FOLLOWUP_DELAY_DAYS || '4' }}
+          MAX_FOLLOWUPS_PER_RUN: ${{ vars.MAX_FOLLOWUPS_PER_RUN || '10' }}
           SMTP_HOST: ${{ vars.SMTP_HOST }}
           SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
           IMAP_HOST: ${{ vars.IMAP_HOST }}
@@ -64,4 +67,3 @@ jobs:
             git pull --rebase --autostash origin ${{ github.ref_name }}
             git push
           fi
-        
