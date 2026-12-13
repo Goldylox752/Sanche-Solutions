@@ -82,6 +82,14 @@ CSV_FIELDNAMES = [
     "last_updated",
 ]
 
+DRAFT_FIELDNAMES = [
+    "detected_at",
+    "from_email",
+    "subject",
+    "incoming_excerpt",
+    "suggested_reply",
+]
+
 
 def load_target_urls(filepath: str = URLS_FILE) -> list[str]:
     """Load target URLs from urls.txt if it exists, otherwise use defaults."""
@@ -352,6 +360,16 @@ def save_to_csv(rows: list[dict], filename: str = OUTPUT_CSV) -> None:
         writer.writerows(rows)
 
 
+def append_draft_csv(draft: dict, filename: str = DRAFTS_CSV) -> None:
+    """Append a draft reply row to reply_drafts.csv."""
+    file_exists = os.path.isfile(filename) and os.path.getsize(filename) > 0
+    with open(filename, mode="a", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=DRAFT_FIELDNAMES)
+        if not file_exists:
+            writer.writeheader()
+        writer.writerow({field: draft.get(field, "") for field in DRAFT_FIELDNAMES})
+
+
 def infer_company_label(row: dict) -> str:
     """Derive a clean company/domain label from seed_url."""
     host = (urlparse(row.get("seed_url", "")).netloc or "").lower().removeprefix("www.")
@@ -568,4 +586,109 @@ def build_draft_reply(incoming_text: str) -> str:
     if any(k in lower for k in ["unsubscribe", "remove me", "opt out", "stop emailing"]):
         return (
             f"Hello,\n\n"
-            f"Confirmed—you have been removed from future outreach from {COMPANY_NAME}.\n
+            f"Confirmed—you have been removed from future outreach from {COMPANY_NAME}.\n\n"
+            f"Best regards,\n{SENDER_NAME}\n{COMPANY_NAME}"
+        )
+    return (
+        f"Hello,\n\n"
+        f"Thanks for getting back to {COMPANY_NAME}. I'd be glad to share more details "
+        f"or set up a brief call at a time that works for you.\n\n"
+        f"Best regards,\n{SENDER_NAME}\n{COMPANY_NAME}"
+    )
+
+
+def extract_email_body_text(msg: email.message.Message) -> str:
+    """Extract plain text from an email message."""
+    if msg.is_multipart():
+        for part in msg.walk():
+            content_type = part.get_content_type()
+            disposition = (part.get("Content-Disposition") or "").lower()
+            if content_type == "text/plain" and "attachment" not in disposition:
+                payload = part.get_payload(decode=True)
+                if payload:
+                    charset = part.get_content_charset() or "utf-8"
+                    return payload.decode(charset, errors="replace")
+        return ""
+    payload = msg.get_payload(decode=True)
+    if not payload:
+        return ""
+    charset = msg.get_content_charset() or "utf-8"
+    return payload.decode(charset, errors="replace")
+
+
+def check_replies_imap(rows: list[dict]) -> None:
+    """Check unseen inbox messages for replies or opt-outs from known leads."""
+    if not ENABLE_REPLY_CHECK:
+        print("Reply checking is OFF (set ENABLE_REPLY_CHECK=true to check replies).")
+        return
+
+    if not EMAIL_PASS:
+        raise ValueError("EMAIL_PASS environment variable is required when ENABLE_REPLY_CHECK=true.")
+
+    lead_rows_by_email: dict[str, list[dict]] = {}
+    for row in rows:
+        addr = (row.get("emails_found") or "").strip().lower()
+        if addr:
+            lead_rows_by_email.setdefault(addr, []).append(row)
+
+    now_str = datetime.now().isoformat(timespec="seconds")
+
+    with imaplib.IMAP4_SSL(IMAP_HOST) as mail:
+        mail.login(EMAIL_USER, EMAIL_PASS)
+        mail.select("INBOX")
+        status, data = mail.search(None, "UNSEEN")
+        if status != "OK" or not data or not data[0]:
+            print("No unseen messages found.")
+            return
+
+        for msg_id in data[0].split():
+            res, msg_data = mail.fetch(msg_id, "(RFC822)")
+            if res != "OK" or not msg_data:
+                continue
+            raw_msg = email.message_from_bytes(msg_data[0][1])
+            from_addr = email.utils.parseaddr(raw_msg.get("From", ""))[1].strip().lower()
+            if from_addr not in lead_rows_by_email:
+                continue
+
+            subject = raw_msg.get("Subject", "")
+            body_text = extract_email_body_text(raw_msg)
+            lower_combined = f"{subject}\n{body_text}".lower()
+            is_opt_out = any(
+                k in lower_combined for k in ["unsubscribe", "remove me", "opt out", "stop emailing"]
+            )
+
+            for row in lead_rows_by_email[from_addr]:
+                row["last_updated"] = now_str
+                if is_opt_out:
+                    row["opted_out"] = "yes"
+                    row["outreach_status"] = "opted_out"
+                elif (row.get("outreach_status") or "").strip().lower() != "opted_out":
+                    row["outreach_status"] = "replied"
+
+            append_draft_csv(
+                {
+                    "detected_at": now_str,
+                    "from_email": from_addr,
+                    "subject": subject,
+                    "incoming_excerpt": " ".join(body_text.split())[:240],
+                    "suggested_reply": build_draft_reply(body_text),
+                }
+            )
+            print(f"Processed reply from {from_addr} (opt_out={is_opt_out})")
+
+
+def main() -> None:
+    existing_rows = load_existing_rows(OUTPUT_CSV)
+    target_urls = load_target_urls(URLS_FILE)
+    rows = scrape_with_subpages(target_urls, existing_rows)
+
+    check_replies_imap(rows)
+    send_cold_outreach(rows)
+    send_scheduled_followups(rows)
+
+    save_to_csv(rows, OUTPUT_CSV)
+    print(f"Saved {len(rows)} row(s) to {OUTPUT_CSV}.")
+
+
+if __name__ == "__main__":
+    main()
