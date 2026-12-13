@@ -564,9 +564,8 @@ def send_scheduled_followups(rows: list[dict]) -> None:
 
 def build_draft_reply(incoming_text: str) -> str:
     """Generate a draft reply for human review (never auto-sends)."""
-    lower = incoming_text.lower()
+    lower = (incoming_text or "").lower()
     if any(k in lower for k in ["unsubscribe", "remove me", "opt out", "stop emailing"]):
         return (
             f"Hello,\n\n"
-            f"Confirmed—you have been removed from future outreach from {COMPANY_NAME}.\n\n"
-    
+            f"Confirmed—you have been removed from future outreach from {COMPANY_NAME}.\n
