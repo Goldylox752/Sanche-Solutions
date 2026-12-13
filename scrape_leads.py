@@ -5,7 +5,7 @@ import os
 import re
 import smtplib
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import urljoin, urlparse
 
@@ -29,6 +29,10 @@ MAX_SUBPAGES_PER_SEED = 4    # Cap followed /contact and /about pages per starti
 # Outreach & reply automation settings (set ENABLE_OUTREACH=true / ENABLE_REPLY_CHECK=true via env)
 ENABLE_OUTREACH = os.getenv("ENABLE_OUTREACH", "false").strip().lower() == "true"
 ENABLE_REPLY_CHECK = os.getenv("ENABLE_REPLY_CHECK", "false").strip().lower() == "true"
+ENABLE_FOLLOWUP = os.getenv("ENABLE_FOLLOWUP", "false").strip().lower() == "true"
+
+FOLLOWUP_DELAY_DAYS = int(os.getenv("FOLLOWUP_DELAY_DAYS", "4"))
+MAX_FOLLOWUPS_PER_RUN = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "10"))
 
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.yourprovider.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
@@ -73,6 +77,8 @@ CSV_FIELDNAMES = [
     "sample_links",
     "outreach_status",
     "opted_out",
+    "initial_sent_at",
+    "followup_sent_at",
     "last_updated",
 ]
 
@@ -210,6 +216,20 @@ def load_existing_rows(filename: str) -> list[dict]:
         return list(csv.DictReader(csv_file))
 
 
+def parse_iso_timestamp(ts_str: str) -> datetime | None:
+    """Safely parse ISO timestamp or YYYY-MM-DD date string."""
+    cleaned = (ts_str or "").strip()
+    if not cleaned:
+        return None
+    try:
+        return datetime.fromisoformat(cleaned)
+    except ValueError:
+        try:
+            return datetime.strptime(cleaned[:10], "%Y-%m-%d")
+        except ValueError:
+            return None
+
+
 def build_rows(
     seed_url: str,
     scraped_url: str,
@@ -230,6 +250,14 @@ def build_rows(
         seen_rows.add(row_key)
 
         prev = existing_by_key.get(row_key, {})
+        prev_status = (prev.get("outreach_status") or "").strip()
+        prev_sent_at = (prev.get("initial_sent_at") or "").strip()
+
+        if not prev_sent_at and prev_status.startswith("sent_"):
+            date_part = prev_status.removeprefix("sent_")
+            if parse_iso_timestamp(date_part):
+                prev_sent_at = f"{date_part}T00:00:00"
+
         rows.append(
             {
                 "seed_url": seed_url,
@@ -239,8 +267,10 @@ def build_rows(
                 "emails_found": found_email,
                 "links_count": len(result["links"]),
                 "sample_links": " | ".join(result["links"][:10]),
-                "outreach_status": prev.get("outreach_status") or ("new" if found_email else "no_email"),
+                "outreach_status": prev_status or ("new" if found_email else "no_email"),
                 "opted_out": prev.get("opted_out") or "no",
+                "initial_sent_at": prev_sent_at,
+                "followup_sent_at": prev.get("followup_sent_at") or "",
                 "last_updated": prev.get("last_updated") or now_str,
             }
         )
@@ -359,6 +389,34 @@ To opt out of future emails from {COMPANY_NAME}, reply with "UNSUBSCRIBE" or ema
     return msg
 
 
+def build_followup_email(row: dict) -> EmailMessage:
+    """Build a plain-text scheduled follow-up email from Sanche Solutions."""
+    company_label = infer_company_label(row)
+    recipient = row["emails_found"].strip()
+
+    msg = EmailMessage()
+    msg["From"] = f"{SENDER_NAME} <{EMAIL_USER}>"
+    msg["To"] = recipient
+    msg["Subject"] = f"Following up: {company_label}"
+
+    body = f"""Hi {company_label} team,
+
+Just circling back on my earlier note regarding how {COMPANY_NAME} helps businesses with {DEFAULT_PITCH}.
+
+If now isn't the right time or this isn't a fit for {company_label}, no worries at all—just let me know or reply with "UNSUBSCRIBE" and I won't follow up again.
+
+Best regards,
+{SENDER_NAME}
+{COMPANY_NAME}
+{EMAIL_USER}
+{MAILING_ADDRESS}
+
+To opt out of future emails from {COMPANY_NAME}, reply with "UNSUBSCRIBE" or email {EMAIL_USER}.
+"""
+    msg.set_content(body)
+    return msg
+
+
 def send_cold_outreach(rows: list[dict]) -> None:
     """Send cold outreach emails to eligible 'new' leads."""
     if not ENABLE_OUTREACH:
@@ -371,7 +429,12 @@ def send_cold_outreach(rows: list[dict]) -> None:
     already_contacted = {
         r["emails_found"].strip().lower()
         for r in rows
-        if r.get("emails_found") and r.get("outreach_status", "").startswith("sent_")
+        if r.get("emails_found")
+        and (
+            r.get("outreach_status", "").startswith("sent_")
+            or r.get("outreach_status", "").startswith("followed_up_")
+            or bool((r.get("initial_sent_at") or "").strip())
+        )
     }
     opted_out_emails = {
         r["emails_found"].strip().lower()
@@ -401,8 +464,10 @@ def send_cold_outreach(rows: list[dict]) -> None:
 
             msg = build_cold_email(row)
             server.send_message(msg)
-            now_str = datetime.now().isoformat(timespec="seconds")
-            row["outreach_status"] = f"sent_{datetime.now().strftime('%Y-%m-%d')}"
+            now_dt = datetime.now()
+            now_str = now_dt.isoformat(timespec="seconds")
+            row["outreach_status"] = f"sent_{now_dt.strftime('%Y-%m-%d')}"
+            row["initial_sent_at"] = now_str
             row["last_updated"] = now_str
             already_contacted.add(addr)
             sent_count += 1
@@ -412,6 +477,82 @@ def send_cold_outreach(rows: list[dict]) -> None:
                 time.sleep(OUTREACH_DELAY_SECONDS)
 
     print(f"Outreach run complete. Sent {sent_count} email(s).")
+
+
+def send_scheduled_followups(rows: list[dict]) -> None:
+    """Send scheduled follow-ups to leads past FOLLOWUP_DELAY_DAYS that haven't replied or opted out."""
+    if not ENABLE_FOLLOWUP:
+        print("Follow-up sending is OFF (set ENABLE_FOLLOWUP=true to send follow-ups).")
+        return
+
+    if not EMAIL_PASS:
+        raise ValueError("EMAIL_PASS environment variable is required when ENABLE_FOLLOWUP=true.")
+
+    opted_out_or_replied = {
+        r["emails_found"].strip().lower()
+        for r in rows
+        if r.get("emails_found")
+        and (
+            r.get("opted_out", "").strip().lower() == "yes"
+            or r.get("outreach_status", "").strip().lower() in ("replied", "opted_out")
+        )
+    }
+
+    already_followed_up = {
+        r["emails_found"].strip().lower()
+        for r in rows
+        if r.get("emails_found")
+        and (
+            bool((r.get("followup_sent_at") or "").strip())
+            or r.get("outreach_status", "").strip().startswith("followed_up_")
+        )
+    }
+
+    cutoff = datetime.now() - timedelta(days=FOLLOWUP_DELAY_DAYS)
+    sent_count = 0
+
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
+        server.starttls()
+        server.login(EMAIL_USER, EMAIL_PASS)
+
+        for row in rows:
+            if sent_count >= MAX_FOLLOWUPS_PER_RUN:
+                break
+
+            addr = (row.get("emails_found") or "").strip().lower()
+            if not addr or not is_valid_email(addr):
+                continue
+            if addr in opted_out_or_replied or row.get("opted_out", "").strip().lower() == "yes":
+                continue
+            if addr in already_followed_up:
+                continue
+
+            status_val = (row.get("outreach_status") or "").strip().lower()
+            if status_val in ("replied", "opted_out", "new", "no_email"):
+                continue
+
+            sent_dt = parse_iso_timestamp(row.get("initial_sent_at", ""))
+            if not sent_dt and status_val.startswith("sent_"):
+                sent_dt = parse_iso_timestamp(status_val.removeprefix("sent_"))
+
+            if not sent_dt or sent_dt > cutoff:
+                continue
+
+            msg = build_followup_email(row)
+            server.send_message(msg)
+            now_dt = datetime.now()
+            now_str = now_dt.isoformat(timespec="seconds")
+            row["followup_sent_at"] = now_str
+            row["outreach_status"] = f"followed_up_{now_dt.strftime('%Y-%m-%d')}"
+            row["last_updated"] = now_str
+            already_followed_up.add(addr)
+            sent_count += 1
+            print(f"Sent follow-up to {addr} ({row.get('seed_url', '')})")
+
+            if sent_count < MAX_FOLLOWUPS_PER_RUN:
+                time.sleep(OUTREACH_DELAY_SECONDS)
+
+    print(f"Follow-up run complete. Sent {sent_count} follow-up email(s).")
 
 
 def build_draft_reply(incoming_text: str) -> str:
@@ -523,6 +664,7 @@ if __name__ == "__main__":
     results = scrape_with_subpages(target_urls, existing_rows)
     check_replies_and_draft(results)
     send_cold_outreach(results)
+    send_scheduled_followups(results)
     save_to_csv(results, OUTPUT_CSV)
     print(
         f"Done. Scraped {len(target_urls)} seed URL(s) and wrote {len(results)} row(s) to {OUTPUT_CSV}."
