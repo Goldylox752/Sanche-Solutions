@@ -1,0 +1,39 @@
+name: Run Lead Scraper
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run lead scraper
+        run: python scrape_leads.py
+
+      - name: Commit and push leads_output.csv if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add leads_output.csv
+          if git diff --staged --quiet; then
+            echo "No changes to leads_output.csv; skipping commit."
+          else
+            git commit -m "Update leads_output.csv"
+            git push
+          fi
