@@ -31,7 +31,12 @@ jobs:
           cache: "pip"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          else
+            pip install requests beautifulsoup4
+          fi
 
       - name: Run scraper and outreach script
         env:
@@ -58,7 +63,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add -A -- leads_output.csv reply_drafts.csv
+          if [ -f leads_output.csv ]; then
+            git add -A -- leads_output.csv
+          fi
+          if [ -f reply_drafts.csv ]; then
+            git add -A -- reply_drafts.csv
+          fi
 
           if git diff --staged --quiet; then
             echo "No changes to CSV files."
