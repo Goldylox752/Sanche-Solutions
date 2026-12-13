@@ -1,3 +1,4 @@
 seed_url,scraped_url,page_type,status,emails_found,links_count,sample_links
-https://example.com,https://example.com,seed,OK (200),,0,
-https://example.org,https://example.org,seed,OK (200),,0,
+https://www.sanchesolutions.ca,https://www.sanchesolutions.ca,seed,OK (200),sanchesolutions@zohomailcloud.ca,1,https://sanchesolutions.ca
+https://example-contractor.ca,https://example-contractor.ca,seed,Error: ConnectionError,,0,
+https://example-company.com,https://example-company.com,seed,Error: ConnectTimeout,,0,
