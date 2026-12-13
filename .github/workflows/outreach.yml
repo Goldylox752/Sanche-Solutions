@@ -1,0 +1,67 @@
+name: Sanche Solutions Lead Scraper & Outreach
+
+on:
+  # Runs once daily at 15:00 UTC (8:00 AM MST / 9:00 AM CST in winter)
+  schedule:
+    - cron: "0 15 * * 1-5"
+  # Allows manual runs from GitHub Actions -> Run workflow
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sanche-solutions-outreach
+  cancel-in-progress: false
+
+jobs:
+  run-outreach:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run scraper and outreach script
+        env:
+          ENABLE_OUTREACH: ${{ vars.ENABLE_OUTREACH || 'false' }}
+          ENABLE_REPLY_CHECK: ${{ vars.ENABLE_REPLY_CHECK || 'false' }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+          IMAP_HOST: ${{ vars.IMAP_HOST }}
+          EMAIL_USER: ${{ vars.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          SENDER_NAME: ${{ vars.SENDER_NAME || 'Sanche Solutions' }}
+          COMPANY_NAME: ${{ vars.COMPANY_NAME || 'Sanche Solutions' }}
+          MAILING_ADDRESS: ${{ vars.MAILING_ADDRESS || '' }}
+          DEFAULT_PITCH: ${{ vars.DEFAULT_PITCH || 'B2B business support' }}
+          MAX_EMAILS_PER_RUN: ${{ vars.MAX_EMAILS_PER_RUN || '10' }}
+          OUTREACH_DELAY_SECONDS: ${{ vars.OUTREACH_DELAY_SECONDS || '25' }}
+        run: python scraper_and_outreach.py
+
+      - name: Commit and push updated CSV files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A -- leads_output.csv reply_drafts.csv
+
+          if git diff --staged --quiet; then
+            echo "No changes to CSV files."
+          else
+            git commit -m "chore: update leads_output.csv and reply_drafts.csv [skip ci]"
+            git pull --rebase --autostash origin ${{ github.ref_name }}
+            git push
+          fi
+        
