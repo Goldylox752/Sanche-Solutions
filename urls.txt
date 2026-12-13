@@ -1,0 +1,6 @@
+# Target websites for scrape_leads.py (one URL per line)
+# Replace the sample domains below with the actual company websites you want to scan
+
+https://www.sanchesolutions.ca
+https://example-contractor.ca
+https://example-company.com
