@@ -1,6 +1,7 @@
-# Target websites for scrape_leads.py (one URL per line)
-# Replace the sample domains below with the actual company websites you want to scan
-
-https://www.sanchesolutions.ca
-https://example-contractor.ca
-https://example-company.com
+# Real contractor & construction websites in Alberta (one URL per line)
+https://www.chandos.com/
+https://www.clarkbuilders.com/
+https://www.grahambuilds.com/
+https://www.pcl.com/ca/en
+https://www.milleniummechanical.ca/
+https://www.edmca.com/
