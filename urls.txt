@@ -1,7 +1,15 @@
-# Real contractor & construction websites in Alberta (one URL per line)
-https://www.chandos.com/
-https://www.clarkbuilders.com/
-https://www.grahambuilds.com/
-https://www.pcl.com/ca/en
-https://www.milleniummechanical.ca/
-https://www.edmca.com/
+# Tighter Leduc / Nisku / Edmonton specialty trade contractors (one URL per line)
+
+# Electrical & Low-Voltage / Telecom
+https://gopolar.ca/
+https://www.lockhillenergyservices.ca/
+https://mnrelectric.ca/
+https://pmelectric.ca/
+https://www.ljsystems.ca/
+
+# Civil, Mechanical, Hydrovac & Directional Drilling
+https://ckbconstruction.com/
+https://www.pointswestmechanical.ca/
+https://www.strathconaexcavating.ca/
+https://mackvac.com/
+https://sierrahydrovac.com/
