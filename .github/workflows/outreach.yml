@@ -16,6 +16,7 @@ concurrency:
 jobs:
   run-outreach:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -60,63 +61,106 @@ jobs:
               print("SMTP_PORT must be 465 for Zoho SSL.")
               sys.exit(1)
 
-          print("Email configuration variables are present.")
+          print("Zoho configuration validated.")
           print("SMTP host:", os.environ["SMTP_HOST"])
           print("SMTP port:", os.environ["SMTP_PORT"])
           print("Email username:", os.environ["EMAIL_USER"])
-          print("Password is configured (hidden).")
+          print("Password configured (hidden).")
           PY
 
-      - name: Run scraper and outreach
+      - name: Run Alberta business scraper
         env:
-          ENABLE_OUTREACH: ${{ vars.ENABLE_OUTREACH || 'false' }}
-          ENABLE_REPLY_CHECK: ${{ vars.ENABLE_REPLY_CHECK || 'false' }}
-          ENABLE_FOLLOWUP: ${{ vars.ENABLE_FOLLOWUP || 'false' }}
-
-          FOLLOWUP_DELAY_DAYS: ${{ vars.FOLLOWUP_DELAY_DAYS || '4' }}
-          MAX_FOLLOWUPS_PER_RUN: ${{ vars.MAX_FOLLOWUPS_PER_RUN || '2' }}
-
+          EMAIL_USER: ${{ vars.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
           SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.zohocloud.ca' }}
           SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}
 
-          IMAP_HOST: ${{ vars.IMAP_HOST || 'imap.zohocloud.ca' }}
-          IMAP_PORT: ${{ vars.IMAP_PORT || '993' }}
+          MAX_PAGES_PER_SITE: "8"
+          MAX_DEPTH: "2"
+          REQUEST_DELAY: "1.5"
 
-          EMAIL_USER: ${{ vars.EMAIL_USER }}
-          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          DATABASE_FILE: "alberta_businesses.csv"
+          SEEDS_FILE: "seeds.csv"
 
-          SENDER_NAME: ${{ vars.SENDER_NAME || 'Sanche Solutions' }}
-          COMPANY_NAME: ${{ vars.COMPANY_NAME || 'Sanche Solutions' }}
+        run: |
+          python - <<'PY'
+          import csv
+          import os
+          import subprocess
+          import sys
 
-          MAILING_ADDRESS: ${{ vars.MAILING_ADDRESS || '' }}
-          DEFAULT_PITCH: ${{ vars.DEFAULT_PITCH || 'B2B business support' }}
+          if not os.path.exists("seeds.csv"):
+              print("ERROR: seeds.csv not found.")
+              sys.exit(1)
 
-          MAX_EMAILS_PER_RUN: ${{ vars.MAX_EMAILS_PER_RUN || '2' }}
-          OUTREACH_DELAY_SECONDS: ${{ vars.OUTREACH_DELAY_SECONDS || '25' }}
+          if not os.path.exists("scraper_and_outreach.py"):
+              print("ERROR: scraper_and_outreach.py not found.")
+              sys.exit(1)
 
-          REQUIRE_DOCUMENTED_CONSENT: "true"
+          result = subprocess.run(
+              [sys.executable, "scraper_and_outreach.py"],
+              check=False
+          )
 
-        run: python scraper_and_outreach.py
+          if result.returncode != 0:
+              sys.exit(result.returncode)
 
-      - name: Commit and push updated CSV files
+          print("Scraper completed.")
+          PY
+
+      - name: Check database output
+        run: |
+          python - <<'PY'
+          import csv
+          import os
+
+          path = "alberta_businesses.csv"
+
+          if not os.path.exists(path):
+              print("Database file not generated.")
+              raise SystemExit(1)
+
+          with open(path, newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+
+          businesses = {
+              row.get("website", "").strip().lower()
+              for row in rows
+              if row.get("website", "").strip()
+          }
+
+          print("Business records:", len(businesses))
+          print("Contact records:", len(rows))
+          print("Target:", 100)
+
+          for city in ["Leduc", "Nisku", "Edmonton"]:
+              count = sum(
+                  1 for row in rows
+                  if row.get("location", "").lower() == city.lower()
+              )
+              print(f"{city}: {count} records")
+          PY
+
+      - name: Commit and push updated database
         if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          if [ -f leads_output.csv ]; then
-            git add leads_output.csv
-          fi
-
-          if [ -f reply_drafts.csv ]; then
-            git add reply_drafts.csv
-          fi
+          for file in \
+            alberta_businesses.csv \
+            leads_output.csv \
+            reply_drafts.csv
+          do
+            if [ -f "$file" ]; then
+              git add "$file"
+            fi
+          done
 
           if git diff --staged --quiet; then
-            echo "No CSV changes to commit."
+            echo "No database changes to commit."
           else
-            git commit -m "chore: update outreach records [skip ci]"
+            git commit -m "chore: update Alberta B2B database [skip ci]"
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-          
