@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "Workflow stage to run"
+        description: "Workflow stage to run (manual runs only)"
         required: true
         default: "report"
         type: choice
@@ -13,8 +13,13 @@ on:
           - send
           - followup
           - report
+      dry_run:
+        description: "Preview sends without transmitting emails"
+        required: false
+        default: false
+        type: boolean
   schedule:
-    # Example: 16:00 UTC = 9:00 AM MST (adjust for your target UTC hour)
+    # 16:00 UTC = 9:00 AM MST (UTC-7) on Mon-Fri
     - cron: "0 16 * * 1-5"
 
 permissions:
@@ -41,9 +46,20 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          BUSINESS_MAILING_ADDRESS: ${{ secrets.BUSINESS_MAILING_ADDRESS }}
         run: |
-          ACTION="${{ inputs.action || 'report' }}"
-          python workflow.py "$ACTION"
+          DRY_FLAG=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            DRY_FLAG="--dry-run"
+          fi
+
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python workflow.py send $DRY_FLAG
+            python workflow.py followup $DRY_FLAG
+            python workflow.py report
+          else
+            python workflow.py "${{ inputs.action }}" $DRY_FLAG
+          fi
 
       - name: Commit updated data files
         run: |
@@ -51,6 +67,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add alberta_businesses.csv optouts.txt 2>/dev/null || true
           if ! git diff --staged --quiet; then
-            git commit -m "chore: update B2B workflow data"
+            git commit -m "chore: update B2B outreach state"
             git push
           fi
