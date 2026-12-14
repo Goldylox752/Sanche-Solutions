@@ -1,18 +1,26 @@
+
 import csv
 import email
 import imaplib
 import os
 import re
 import smtplib
+import ssl
 import time
+
 from datetime import datetime, timedelta
 from email.message import EmailMessage
+from email.utils import parseaddr
 from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
-# Starting URLs used when no urls.txt file is present
+
+# --------------------------------------------------
+# SANche SOLUTIONS CONFIGURATION
+# --------------------------------------------------
+
 DEFAULT_TARGET_URLS = [
     "https://example.com",
     "https://example.org",
@@ -22,49 +30,56 @@ URLS_FILE = "urls.txt"
 OUTPUT_CSV = "leads_output.csv"
 DRAFTS_CSV = "reply_drafts.csv"
 
-REQUEST_TIMEOUT = 10
-DELAY_SECONDS = 1.5          # Polite pause between HTTP requests
-MAX_SUBPAGES_PER_SEED = 4    # Cap followed /contact and /about pages per starting URL
+REQUEST_TIMEOUT = 15
+DELAY_SECONDS = 2
+MAX_SUBPAGES_PER_SEED = 4
 
-# Outreach & reply automation settings (set ENABLE_OUTREACH=true / ENABLE_REPLY_CHECK=true via env)
-ENABLE_OUTREACH = os.getenv("ENABLE_OUTREACH", "false").strip().lower() == "true"
-ENABLE_REPLY_CHECK = os.getenv("ENABLE_REPLY_CHECK", "false").strip().lower() == "true"
-ENABLE_FOLLOWUP = os.getenv("ENABLE_FOLLOWUP", "false").strip().lower() == "true"
+ENABLE_OUTREACH = os.getenv("ENABLE_OUTREACH", "false").lower() == "true"
+ENABLE_REPLY_CHECK = os.getenv("ENABLE_REPLY_CHECK", "false").lower() == "true"
+ENABLE_FOLLOWUP = os.getenv("ENABLE_FOLLOWUP", "false").lower() == "true"
 
 FOLLOWUP_DELAY_DAYS = int(os.getenv("FOLLOWUP_DELAY_DAYS", "4"))
 MAX_FOLLOWUPS_PER_RUN = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "10"))
+MAX_EMAILS_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "10"))
+OUTREACH_DELAY_SECONDS = int(os.getenv("OUTREACH_DELAY_SECONDS", "25"))
 
-SMTP_HOST = os.getenv("SMTP_HOST", "smtp.yourprovider.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-IMAP_HOST = os.getenv("IMAP_HOST", "imap.yourprovider.com")
-EMAIL_USER = os.getenv("EMAIL_USER", "outreach@sanchesolutions.ca")
+# Zoho Canada account configuration
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.zohocloud.ca")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
+
+IMAP_HOST = os.getenv("IMAP_HOST", "imappro.zoho.com")
+IMAP_PORT = int(os.getenv("IMAP_PORT", "993"))
+
+EMAIL_USER = os.getenv(
+    "EMAIL_USER",
+    "sanchesolutions@zohomailcloud.ca"
+)
 EMAIL_PASS = os.getenv("EMAIL_PASS", "")
 
 SENDER_NAME = os.getenv("SENDER_NAME", "Sanche Solutions")
 COMPANY_NAME = os.getenv("COMPANY_NAME", "Sanche Solutions")
-MAILING_ADDRESS = os.getenv("MAILING_ADDRESS", "Your Physical or Mailing Address, AB, Canada")
-DEFAULT_PITCH = os.getenv("DEFAULT_PITCH", "B2B business support")
+MAILING_ADDRESS = os.getenv("MAILING_ADDRESS", "")
 
-MAX_EMAILS_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "10"))
-OUTREACH_DELAY_SECONDS = int(os.getenv("OUTREACH_DELAY_SECONDS", "25"))
+DEFAULT_PITCH = os.getenv(
+    "DEFAULT_PITCH",
+    "B2B business support"
+)
+
+WEBSITE = "https://sanchesolutions.ca"
 
 TARGET_KEYWORDS = ("contact", "about")
-EMAIL_REGEX = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+
+EMAIL_REGEX = re.compile(
+    r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
+)
+
 IGNORED_EMAIL_EXTENSIONS = (
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".gif",
-    ".svg",
-    ".webp",
-    ".css",
-    ".js",
-    ".woff",
-    ".woff2",
+    ".png", ".jpg", ".jpeg", ".gif", ".svg",
+    ".webp", ".css", ".js", ".woff", ".woff2"
 )
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; LeadResearchBot/1.1; +https://example.com/bot-info)"
+    "User-Agent": "SancheSolutionsLeadResearch/1.0"
 }
 
 CSV_FIELDNAMES = [
@@ -75,6 +90,8 @@ CSV_FIELDNAMES = [
     "emails_found",
     "links_count",
     "sample_links",
+    "consent_basis",
+    "consent_source",
     "outreach_status",
     "opted_out",
     "initial_sent_at",
@@ -91,124 +108,185 @@ DRAFT_FIELDNAMES = [
 ]
 
 
-def load_target_urls(filepath: str = URLS_FILE) -> list[str]:
-    """Load target URLs from urls.txt if it exists, otherwise use defaults."""
-    if os.path.isfile(filepath):
-        urls = []
-        with open(filepath, mode="r", encoding="utf-8") as handle:
-            for line in handle:
-                cleaned = line.strip()
-                if cleaned and not cleaned.startswith("#"):
-                    urls.append(cleaned)
+# --------------------------------------------------
+# GENERAL HELPERS
+# --------------------------------------------------
+
+def now_string():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def normalize_url(url):
+    url = url.strip()
+
+    if not url:
+        return ""
+
+    if not urlparse(url).scheme:
+        url = "https://" + url
+
+    parsed = urlparse(url)
+
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return ""
+
+    return parsed._replace(fragment="").geturl()
+
+
+def load_target_urls():
+    if os.path.isfile(URLS_FILE):
+        with open(URLS_FILE, encoding="utf-8") as handle:
+            urls = [
+                normalize_url(line)
+                for line in handle
+                if line.strip() and not line.strip().startswith("#")
+            ]
+
+        urls = [url for url in urls if url]
+
         if urls:
-            return urls
+            return list(dict.fromkeys(urls))
+
     return DEFAULT_TARGET_URLS
 
 
-def normalize_url(url: str) -> str:
-    """Normalize URL and strip #fragment identifiers."""
-    parsed = urlparse(url.strip())
-    if not parsed.scheme:
-        parsed = urlparse("https://" + url.strip())
-    cleaned = parsed._replace(fragment="")
-    return cleaned.geturl()
+def is_valid_email(address):
+    address = (address or "").strip().lower()
 
-
-def is_valid_email(addr: str) -> bool:
-    """Filter out obvious image/asset false positives and noreply addresses."""
-    cleaned = addr.lower().strip()
-    if len(cleaned) < 6 or len(cleaned) > 254:
+    if len(address) < 6 or len(address) > 254:
         return False
-    if cleaned.endswith(IGNORED_EMAIL_EXTENSIONS):
+
+    if address.endswith(IGNORED_EMAIL_EXTENSIONS):
         return False
-    if cleaned.startswith(("noreply@", "no-reply@", "donotreply@", "do-not-reply@")):
+
+    if address.startswith((
+        "noreply@", "no-reply@",
+        "donotreply@", "do-not-reply@"
+    )):
         return False
-    return True
+
+    return bool(EMAIL_REGEX.fullmatch(address))
 
 
-def is_same_domain(url_a: str, url_b: str) -> bool:
-    """Return True when two URLs share the same host (ignoring leading www.)."""
-    host_a = (urlparse(url_a).netloc or "").lower().removeprefix("www.")
-    host_b = (urlparse(url_b).netloc or "").lower().removeprefix("www.")
+def is_same_domain(url_a, url_b):
+    host_a = urlparse(url_a).netloc.lower().removeprefix("www.")
+    host_b = urlparse(url_b).netloc.lower().removeprefix("www.")
+
     return bool(host_a) and host_a == host_b
 
 
-def is_contact_or_about_link(candidate_url: str, link_text: str) -> bool:
-    """Match URLs or link labels related to contact or about pages."""
-    path = (urlparse(candidate_url).path or "").lower()
-    text = (link_text or "").strip().lower()
-    return any(keyword in path or keyword in text for keyword in TARGET_KEYWORDS)
+def is_contact_or_about_link(url, text):
+    path = urlparse(url).path.lower()
+    text = (text or "").lower()
+
+    return any(word in path or word in text for word in TARGET_KEYWORDS)
 
 
-def extract_from_html(base_url: str, html: str) -> tuple[list[str], list[str], list[str]]:
-    """Extract emails, HTTP/HTTPS links, and internal contact/about subpages."""
+def parse_timestamp(value):
+    if not value:
+        return None
+
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        try:
+            return datetime.strptime(value[:10], "%Y-%m-%d")
+        except ValueError:
+            return None
+
+
+# --------------------------------------------------
+# WEBSITE SCRAPER
+# --------------------------------------------------
+
+def extract_from_html(base_url, html):
     soup = BeautifulSoup(html, "html.parser")
 
     emails = set()
-    all_links = set()
-    contact_about_links = []
-    seen_subpages = set()
+    links = set()
+    subpages = []
 
-    for a_tag in soup.find_all("a", href=True):
-        href = a_tag["href"].strip()
-        link_text = a_tag.get_text(" ", strip=True)
+    for tag in soup.find_all("a", href=True):
+        href = tag["href"].strip()
+        label = tag.get_text(" ", strip=True)
 
         if href.lower().startswith("mailto:"):
-            raw_addr = href.split(":", 1)[1].split("?", 1)[0].strip()
-            for part in re.split(r"[,;]", raw_addr):
-                candidate = part.strip()
-                if is_valid_email(candidate):
-                    emails.add(candidate.lower())
+            raw = href.split(":", 1)[1].split("?", 1)[0]
+
+            for address in re.split(r"[,;]", raw):
+                address = address.strip().lower()
+
+                if is_valid_email(address):
+                    emails.add(address)
+
             continue
 
-        if not href or href.startswith(("#", "javascript:", "tel:", "sms:")):
+        if not href or href.lower().startswith((
+            "#", "javascript:", "tel:", "sms:"
+        )):
             continue
 
-        absolute_url = normalize_url(urljoin(base_url, href))
-        parsed = urlparse(absolute_url)
-        if parsed.scheme not in ("http", "https"):
+        absolute = normalize_url(urljoin(base_url, href))
+
+        if not absolute:
             continue
 
-        all_links.add(absolute_url)
+        links.add(absolute)
 
         if (
-            absolute_url != base_url
-            and is_same_domain(base_url, absolute_url)
-            and is_contact_or_about_link(absolute_url, link_text)
-            and absolute_url not in seen_subpages
+            absolute != base_url
+            and is_same_domain(base_url, absolute)
+            and is_contact_or_about_link(absolute, label)
+            and absolute not in subpages
         ):
-            seen_subpages.add(absolute_url)
-            contact_about_links.append(absolute_url)
+            subpages.append(absolute)
 
-    visible_text = soup.get_text(separator=" ", strip=True)
-    for match in EMAIL_REGEX.findall(visible_text):
-        cleaned_match = match.strip(".,;:!?()[]<>\"'")
-        if is_valid_email(cleaned_match):
-            emails.add(cleaned_match.lower())
+    visible_text = soup.get_text(" ", strip=True)
+
+    for address in EMAIL_REGEX.findall(visible_text):
+        address = address.strip(".,;:!?()[]<>\"'").lower()
+
+        if is_valid_email(address):
+            emails.add(address)
 
     return (
         sorted(emails),
-        sorted(all_links),
-        contact_about_links[:MAX_SUBPAGES_PER_SEED],
+        sorted(links),
+        subpages[:MAX_SUBPAGES_PER_SEED],
     )
 
 
-def fetch_and_parse(session: requests.Session, url: str) -> dict:
-    """Fetch a single URL and parse emails, links, and contact/about subpages."""
+def fetch_and_parse(session, url):
     try:
         response = session.get(url, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
-        emails, links, subpages = extract_from_html(url, response.text)
+
+        content_type = response.headers.get("Content-Type", "").lower()
+
+        if "html" not in content_type:
+            return {
+                "status": "Skipped: not HTML",
+                "emails": [],
+                "links": [],
+                "subpages": [],
+            }
+
+        emails, links, subpages = extract_from_html(
+            response.url,
+            response.text
+        )
+
         return {
-            "ok": True,
             "status": f"OK ({response.status_code})",
             "emails": emails,
             "links": links,
             "subpages": subpages,
         }
+
     except requests.RequestException as exc:
+        print(f"Scrape error for {url}: {type(exc).__name__}")
+
         return {
-            "ok": False,
             "status": f"Error: {type(exc).__name__}",
             "emails": [],
             "links": [],
@@ -216,478 +294,547 @@ def fetch_and_parse(session: requests.Session, url: str) -> dict:
         }
 
 
-def load_existing_rows(filename: str) -> list[dict]:
-    """Load existing rows from CSV if present so outreach/opt-out states persist."""
-    if not os.path.isfile(filename):
+# --------------------------------------------------
+# CSV STORAGE
+# --------------------------------------------------
+
+def load_existing_rows():
+    if not os.path.isfile(OUTPUT_CSV):
         return []
-    with open(filename, mode="r", newline="", encoding="utf-8") as csv_file:
-        return list(csv.DictReader(csv_file))
+
+    with open(OUTPUT_CSV, newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
 
 
-def parse_iso_timestamp(ts_str: str) -> datetime | None:
-    """Safely parse ISO timestamp or YYYY-MM-DD date string."""
-    cleaned = (ts_str or "").strip()
-    if not cleaned:
-        return None
-    try:
-        return datetime.fromisoformat(cleaned)
-    except ValueError:
-        try:
-            return datetime.strptime(cleaned[:10], "%Y-%m-%d")
-        except ValueError:
-            return None
-
-
-def build_rows(
-    seed_url: str,
-    scraped_url: str,
-    page_type: str,
-    result: dict,
-    seen_rows: set,
-    existing_by_key: dict[tuple[str, str, str], dict],
-) -> list[dict]:
-    """Build deduplicated CSV rows while preserving prior outreach/opt-out state."""
-    rows = []
-    emails = result["emails"] or [""]
-    now_str = datetime.now().isoformat(timespec="seconds")
-
-    for found_email in emails:
-        row_key = (seed_url, scraped_url, found_email)
-        if row_key in seen_rows:
-            continue
-        seen_rows.add(row_key)
-
-        prev = existing_by_key.get(row_key, {})
-        prev_status = (prev.get("outreach_status") or "").strip()
-        prev_sent_at = (prev.get("initial_sent_at") or "").strip()
-
-        if not prev_sent_at and prev_status.startswith("sent_"):
-            date_part = prev_status.removeprefix("sent_")
-            if parse_iso_timestamp(date_part):
-                prev_sent_at = f"{date_part}T00:00:00"
-
-        rows.append(
-            {
-                "seed_url": seed_url,
-                "scraped_url": scraped_url,
-                "page_type": page_type,
-                "scrape_status": result["status"],
-                "emails_found": found_email,
-                "links_count": len(result["links"]),
-                "sample_links": " | ".join(result["links"][:10]),
-                "outreach_status": prev_status or ("new" if found_email else "no_email"),
-                "opted_out": prev.get("opted_out") or "no",
-                "initial_sent_at": prev_sent_at,
-                "followup_sent_at": prev.get("followup_sent_at") or "",
-                "last_updated": prev.get("last_updated") or now_str,
-            }
+def save_to_csv(rows):
+    with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=CSV_FIELDNAMES
         )
-
-    return rows
-
-
-def scrape_with_subpages(urls: list[str], existing_rows: list[dict]) -> list[dict]:
-    """Scrape seed URLs and follow discovered /contact and /about pages per domain."""
-    existing_by_key = {
-        (
-            r.get("seed_url", ""),
-            r.get("scraped_url", ""),
-            r.get("emails_found", ""),
-        ): r
-        for r in existing_rows
-    }
-    all_rows = []
-    seen_rows = set()
-    visited_urls = set()
-
-    with requests.Session() as session:
-        session.headers.update(HEADERS)
-
-        for index, raw_url in enumerate(urls):
-            if not raw_url or not raw_url.strip():
-                continue
-
-            seed_url = normalize_url(raw_url)
-            if seed_url in visited_urls:
-                continue
-
-            seed_result = fetch_and_parse(session, seed_url)
-            visited_urls.add(seed_url)
-            all_rows.extend(
-                build_rows(seed_url, seed_url, "seed", seed_result, seen_rows, existing_by_key)
-            )
-
-            subpages_to_follow = [
-                sub_url for sub_url in seed_result["subpages"] if sub_url not in visited_urls
-            ]
-
-            if subpages_to_follow or index < len(urls) - 1:
-                time.sleep(DELAY_SECONDS)
-
-            for sub_index, sub_url in enumerate(subpages_to_follow):
-                visited_urls.add(sub_url)
-                sub_result = fetch_and_parse(session, sub_url)
-                all_rows.extend(
-                    build_rows(
-                        seed_url,
-                        sub_url,
-                        "discovered_contact_about",
-                        sub_result,
-                        seen_rows,
-                        existing_by_key,
-                    )
-                )
-
-                is_last_subpage = sub_index == len(subpages_to_follow) - 1
-                if not is_last_subpage or index < len(urls) - 1:
-                    time.sleep(DELAY_SECONDS)
-
-    # Keep any existing rows that were not part of this run's seed set
-    for r in existing_rows:
-        key = (r.get("seed_url", ""), r.get("scraped_url", ""), r.get("emails_found", ""))
-        if key not in seen_rows:
-            seen_rows.add(key)
-            all_rows.append({col: r.get(col, "") for col in CSV_FIELDNAMES})
-
-    return all_rows
-
-
-def save_to_csv(rows: list[dict], filename: str = OUTPUT_CSV) -> None:
-    """Write lead rows to a UTF-8 CSV file."""
-    with open(filename, mode="w", newline="", encoding="utf-8") as csv_file:
-        writer = csv.DictWriter(csv_file, fieldnames=CSV_FIELDNAMES)
         writer.writeheader()
         writer.writerows(rows)
 
 
-def append_draft_csv(draft: dict, filename: str = DRAFTS_CSV) -> None:
-    """Append a draft reply row to reply_drafts.csv."""
-    file_exists = os.path.isfile(filename) and os.path.getsize(filename) > 0
-    with open(filename, mode="a", newline="", encoding="utf-8") as csv_file:
-        writer = csv.DictWriter(csv_file, fieldnames=DRAFT_FIELDNAMES)
-        if not file_exists:
+def append_draft_csv(draft):
+    exists = os.path.isfile(DRAFTS_CSV) and os.path.getsize(DRAFTS_CSV) > 0
+
+    with open(DRAFTS_CSV, "a", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=DRAFT_FIELDNAMES
+        )
+
+        if not exists:
             writer.writeheader()
-        writer.writerow({field: draft.get(field, "") for field in DRAFT_FIELDNAMES})
+
+        writer.writerow({
+            field: draft.get(field, "")
+            for field in DRAFT_FIELDNAMES
+        })
 
 
-def infer_company_label(row: dict) -> str:
-    """Derive a clean company/domain label from seed_url."""
-    host = (urlparse(row.get("seed_url", "")).netloc or "").lower().removeprefix("www.")
+def scrape_with_subpages(urls, existing_rows):
+    existing = {
+        (
+            row.get("seed_url", ""),
+            row.get("scraped_url", ""),
+            row.get("emails_found", ""),
+        ): row
+        for row in existing_rows
+    }
+
+    results = []
+    visited = set()
+    seen = set()
+
+    with requests.Session() as session:
+        session.headers.update(HEADERS)
+
+        for seed in urls:
+            seed = normalize_url(seed)
+
+            if not seed or seed in visited:
+                continue
+
+            visited.add(seed)
+
+            pages = [(seed, "seed")]
+
+            seed_result = fetch_and_parse(session, seed)
+
+            for subpage in seed_result["subpages"]:
+                if subpage not in visited:
+                    pages.append((subpage, "discovered_contact_about"))
+
+            for page_index, (page_url, page_type) in enumerate(pages):
+                if page_index == 0:
+                    result = seed_result
+                else:
+                    visited.add(page_url)
+                    time.sleep(DELAY_SECONDS)
+                    result = fetch_and_parse(session, page_url)
+
+                found_emails = result["emails"] or [""]
+
+                for address in found_emails:
+                    key = (seed, page_url, address)
+
+                    if key in seen:
+                        continue
+
+                    seen.add(key)
+                    previous = existing.get(key, {})
+
+                    results.append({
+                        "seed_url": seed,
+                        "scraped_url": page_url,
+                        "page_type": page_type,
+                        "scrape_status": result["status"],
+                        "emails_found": address,
+                        "links_count": len(result["links"]),
+                        "sample_links": " | ".join(result["links"][:10]),
+                        "consent_basis": previous.get("consent_basis", ""),
+                        "consent_source": previous.get("consent_source", ""),
+                        "outreach_status": previous.get(
+                            "outreach_status",
+                            "new" if address else "no_email"
+                        ),
+                        "opted_out": previous.get("opted_out", "no"),
+                        "initial_sent_at": previous.get("initial_sent_at", ""),
+                        "followup_sent_at": previous.get("followup_sent_at", ""),
+                        "last_updated": previous.get("last_updated") or now_string(),
+                    })
+
+            time.sleep(DELAY_SECONDS)
+
+    # Preserve historical records that were not scraped this time.
+    for key, row in existing.items():
+        if key not in seen:
+            results.append({
+                field: row.get(field, "")
+                for field in CSV_FIELDNAMES
+            })
+
+    return results
+
+
+# --------------------------------------------------
+# EMAIL CONTENT
+# --------------------------------------------------
+
+def infer_company_label(row):
+    host = urlparse(row.get("seed_url", "")).netloc.lower()
+    host = host.removeprefix("www.")
+
     if not host:
         return "your business"
-    root = host.split(".")[0]
-    return root.replace("-", " ").title() if root else host
+
+    return host.split(".")[0].replace("-", " ").title()
 
 
-def build_cold_email(row: dict) -> EmailMessage:
-    """Build a plain-text cold outreach email from Sanche Solutions."""
-    company_label = infer_company_label(row)
-    recipient = row["emails_found"].strip()
-    website = row.get("seed_url", "")
+def build_cold_email(row):
+    company = infer_company_label(row)
 
-    msg = EmailMessage()
-    msg["From"] = f"{SENDER_NAME} <{EMAIL_USER}>"
-    msg["To"] = recipient
-    msg["Subject"] = f"B2B support for {company_label} — {COMPANY_NAME}"
+    message = EmailMessage()
+    message["From"] = f"{SENDER_NAME} <{EMAIL_USER}>"
+    message["To"] = row["emails_found"].strip()
+    message["Subject"] = f"B2B support for {company} — {COMPANY_NAME}"
 
-    body = f"""Hi {company_label} team,
+    body = f"""Hello {company} team,
 
-I visited {website} and wanted to reach out from {COMPANY_NAME} regarding {DEFAULT_PITCH}.
+I'm reaching out from {COMPANY_NAME} regarding {DEFAULT_PITCH}.
 
-We help businesses strengthen their operations, positioning, and hiring/proposal materials—including contractor capability statements, bid proposal templates, and candidate/team resumes—without heavy overhead.
+We provide business support including contractor capability statements,
+bid proposal templates, professional resumes, and related business
+documentation.
 
-If {DEFAULT_PITCH} is something {company_label} is looking to streamline or improve, I'd be happy to send over a quick sample or overview tailored to your team.
+If this is relevant to your business, I'd be happy to provide a brief
+overview.
 
 Best regards,
+
 {SENDER_NAME}
 {COMPANY_NAME}
-https://sanchesolutions.ca
+{WEBSITE}
 {EMAIL_USER}
 {MAILING_ADDRESS}
 
-To opt out of future emails from {COMPANY_NAME}, reply with "UNSUBSCRIBE" or email {EMAIL_USER}.
+To stop receiving emails from us, reply with UNSUBSCRIBE.
 """
-    msg.set_content(body)
-    return msg
+
+    message.set_content(body)
+    return message
 
 
-def build_followup_email(row: dict) -> EmailMessage:
-    """Build a plain-text scheduled follow-up email from Sanche Solutions."""
-    company_label = infer_company_label(row)
-    recipient = row["emails_found"].strip()
+def build_followup_email(row):
+    company = infer_company_label(row)
 
-    msg = EmailMessage()
-    msg["From"] = f"{SENDER_NAME} <{EMAIL_USER}>"
-    msg["To"] = recipient
-    msg["Subject"] = f"Quick follow-up for {company_label} — {COMPANY_NAME}"
+    message = EmailMessage()
+    message["From"] = f"{SENDER_NAME} <{EMAIL_USER}>"
+    message["To"] = row["emails_found"].strip()
+    message["Subject"] = f"Follow-up — {COMPANY_NAME}"
 
-    body = f"""Hi {company_label} team,
+    message.set_content(f"""Hello {company} team,
 
-I'm following up briefly on my note from {COMPANY_NAME} about {DEFAULT_PITCH}.
+I'm following up on my previous message about {DEFAULT_PITCH}.
 
-Whether you need clear B2B capability statements, proposal templates, or polished resumes/hiring support, I can put together a short example relevant to {company_label} if helpful.
+If this is relevant to your business, I'd be happy to provide more
+information.
 
-If this isn't a priority for {company_label} right now, no need to reply—or send "UNSUBSCRIBE" and I won't follow up again.
+If you are not interested, reply with UNSUBSCRIBE and I will not
+contact you again.
 
 Best regards,
+
 {SENDER_NAME}
 {COMPANY_NAME}
-https://sanchesolutions.ca
+{WEBSITE}
 {EMAIL_USER}
 {MAILING_ADDRESS}
+""")
 
-To opt out of future emails from {COMPANY_NAME}, reply with "UNSUBSCRIBE" or email {EMAIL_USER}.
-"""
-    msg.set_content(body)
-    return msg
+    return message
 
 
-def send_cold_outreach(rows: list[dict]) -> None:
-    """Send cold outreach emails to eligible 'new' leads."""
-    if not ENABLE_OUTREACH:
-        print("Outreach sending is OFF (set ENABLE_OUTREACH=true to send emails).")
-        return
+# --------------------------------------------------
+# ZOHO SMTP SSL CONNECTION
+# --------------------------------------------------
 
-    if not EMAIL_PASS:
-        raise ValueError("EMAIL_PASS environment variable is required when ENABLE_OUTREACH=true.")
+def smtp_connection():
+    if not EMAIL_USER or not EMAIL_PASS:
+        raise ValueError("EMAIL_USER and EMAIL_PASS must be configured.")
 
-    already_contacted = {
-        r["emails_found"].strip().lower()
-        for r in rows
-        if r.get("emails_found")
-        and (
-            r.get("outreach_status", "").startswith("sent_")
-            or r.get("outreach_status", "").startswith("followed_up_")
-            or bool((r.get("initial_sent_at") or "").strip())
-        )
-    }
-    opted_out_emails = {
-        r["emails_found"].strip().lower()
-        for r in rows
-        if r.get("emails_found") and r.get("opted_out", "").strip().lower() == "yes"
-    }
+    context = ssl.create_default_context()
 
-    sent_count = 0
-    with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
-        server.starttls()
-        server.login(EMAIL_USER, EMAIL_PASS)
-
-        for row in rows:
-            if sent_count >= MAX_EMAILS_PER_RUN:
-                break
-
-            addr = (row.get("emails_found") or "").strip().lower()
-            if not addr or not is_valid_email(addr):
-                continue
-            if addr in opted_out_emails or row.get("opted_out", "").strip().lower() == "yes":
-                row["outreach_status"] = "opted_out"
-                continue
-            if addr in already_contacted:
-                continue
-            if row.get("outreach_status", "").strip().lower() != "new":
-                continue
-
-            msg = build_cold_email(row)
-            server.send_message(msg)
-            now_dt = datetime.now()
-            now_str = now_dt.isoformat(timespec="seconds")
-            row["outreach_status"] = f"sent_{now_dt.strftime('%Y-%m-%d')}"
-            row["initial_sent_at"] = now_str
-            row["last_updated"] = now_str
-            already_contacted.add(addr)
-            sent_count += 1
-            print(f"Sent outreach to {addr} ({row.get('seed_url', '')})")
-
-            if sent_count < MAX_EMAILS_PER_RUN:
-                time.sleep(OUTREACH_DELAY_SECONDS)
-
-    print(f"Outreach run complete. Sent {sent_count} email(s).")
-
-
-def send_scheduled_followups(rows: list[dict]) -> None:
-    """Send scheduled follow-ups to leads past FOLLOWUP_DELAY_DAYS that haven't replied or opted out."""
-    if not ENABLE_FOLLOWUP:
-        print("Follow-up sending is OFF (set ENABLE_FOLLOWUP=true to send follow-ups).")
-        return
-
-    if not EMAIL_PASS:
-        raise ValueError("EMAIL_PASS environment variable is required when ENABLE_FOLLOWUP=true.")
-
-    opted_out_or_replied = {
-        r["emails_found"].strip().lower()
-        for r in rows
-        if r.get("emails_found")
-        and (
-            r.get("opted_out", "").strip().lower() == "yes"
-            or r.get("outreach_status", "").strip().lower() in ("replied", "opted_out")
-        )
-    }
-
-    already_followed_up = {
-        r["emails_found"].strip().lower()
-        for r in rows
-        if r.get("emails_found")
-        and (
-            bool((r.get("followup_sent_at") or "").strip())
-            or r.get("outreach_status", "").strip().startswith("followed_up_")
-        )
-    }
-
-    cutoff = datetime.now() - timedelta(days=FOLLOWUP_DELAY_DAYS)
-    sent_count = 0
-
-    with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
-        server.starttls()
-        server.login(EMAIL_USER, EMAIL_PASS)
-
-        for row in rows:
-            if sent_count >= MAX_FOLLOWUPS_PER_RUN:
-                break
-
-            addr = (row.get("emails_found") or "").strip().lower()
-            if not addr or not is_valid_email(addr):
-                continue
-            if addr in opted_out_or_replied or row.get("opted_out", "").strip().lower() == "yes":
-                continue
-            if addr in already_followed_up:
-                continue
-
-            status_val = (row.get("outreach_status") or "").strip().lower()
-            if status_val in ("replied", "opted_out", "new", "no_email"):
-                continue
-
-            sent_dt = parse_iso_timestamp(row.get("initial_sent_at", ""))
-            if not sent_dt and status_val.startswith("sent_"):
-                sent_dt = parse_iso_timestamp(status_val.removeprefix("sent_"))
-
-            if not sent_dt or sent_dt > cutoff:
-                continue
-
-            msg = build_followup_email(row)
-            server.send_message(msg)
-            now_dt = datetime.now()
-            now_str = now_dt.isoformat(timespec="seconds")
-            row["followup_sent_at"] = now_str
-            row["outreach_status"] = f"followed_up_{now_dt.strftime('%Y-%m-%d')}"
-            row["last_updated"] = now_str
-            already_followed_up.add(addr)
-            sent_count += 1
-            print(f"Sent follow-up to {addr} ({row.get('seed_url', '')})")
-
-            if sent_count < MAX_FOLLOWUPS_PER_RUN:
-                time.sleep(OUTREACH_DELAY_SECONDS)
-
-    print(f"Follow-up run complete. Sent {sent_count} follow-up email(s).")
-
-
-def build_draft_reply(incoming_text: str) -> str:
-    """Generate a draft reply for human review (never auto-sends)."""
-    lower = (incoming_text or "").lower()
-    if any(k in lower for k in ["unsubscribe", "remove me", "opt out", "stop emailing"]):
-        return (
-            f"Hello,\n\n"
-            f"Confirmed—you have been removed from future outreach from {COMPANY_NAME}.\n\n"
-            f"Best regards,\n{SENDER_NAME}\n{COMPANY_NAME}"
-        )
-    return (
-        f"Hello,\n\n"
-        f"Thanks for getting back to {COMPANY_NAME}. I'd be glad to share more details "
-        f"or set up a brief call at a time that works for you.\n\n"
-        f"Best regards,\n{SENDER_NAME}\n{COMPANY_NAME}"
+    server = smtplib.SMTP_SSL(
+        SMTP_HOST,
+        SMTP_PORT,
+        timeout=30,
+        context=context
     )
 
+    server.login(EMAIL_USER, EMAIL_PASS)
 
-def extract_email_body_text(msg: email.message.Message) -> str:
-    """Extract plain text from an email message."""
-    if msg.is_multipart():
-        for part in msg.walk():
-            content_type = part.get_content_type()
-            disposition = (part.get("Content-Disposition") or "").lower()
-            if content_type == "text/plain" and "attachment" not in disposition:
-                payload = part.get_payload(decode=True)
-                if payload:
-                    charset = part.get_content_charset() or "utf-8"
-                    return payload.decode(charset, errors="replace")
-        return ""
-    payload = msg.get_payload(decode=True)
-    if not payload:
-        return ""
-    charset = msg.get_content_charset() or "utf-8"
-    return payload.decode(charset, errors="replace")
+    return server
 
 
-def check_replies_imap(rows: list[dict]) -> None:
-    """Check unseen inbox messages for replies or opt-outs from known leads."""
+# --------------------------------------------------
+# OUTREACH
+# --------------------------------------------------
+
+def has_documented_consent(row):
+    """
+    Require a recorded consent basis and source before sending.
+    A public email address alone is not proof of consent.
+    """
+    basis = (row.get("consent_basis") or "").strip()
+    source = (row.get("consent_source") or "").strip()
+
+    return bool(basis and source)
+
+
+def send_cold_outreach(rows):
+    if not ENABLE_OUTREACH:
+        print("Outreach is OFF.")
+        return
+
+    already_contacted = {
+        row["emails_found"].strip().lower()
+        for row in rows
+        if row.get("emails_found")
+        and row.get("initial_sent_at")
+    }
+
+    opted_out = {
+        row["emails_found"].strip().lower()
+        for row in rows
+        if row.get("emails_found")
+        and row.get("opted_out", "").lower() == "yes"
+    }
+
+    eligible = []
+
+    for row in rows:
+        address = (row.get("emails_found") or "").strip().lower()
+
+        if not is_valid_email(address):
+            continue
+
+        if address in already_contacted or address in opted_out:
+            continue
+
+        if row.get("outreach_status", "").lower() != "new":
+            continue
+
+        if not has_documented_consent(row):
+            row["outreach_status"] = "review_required"
+            continue
+
+        eligible.append(row)
+
+    if not eligible:
+        print("No eligible, consent-documented outreach records.")
+        return
+
+    sent = 0
+
+    with smtp_connection() as server:
+        for row in eligible:
+            if sent >= MAX_EMAILS_PER_RUN:
+                break
+
+            address = row["emails_found"].strip().lower()
+
+            try:
+                server.send_message(build_cold_email(row))
+
+                timestamp = now_string()
+                row["outreach_status"] = (
+                    f"sent_{datetime.now().strftime('%Y-%m-%d')}"
+                )
+                row["initial_sent_at"] = timestamp
+                row["last_updated"] = timestamp
+
+                already_contacted.add(address)
+                sent += 1
+
+                print(f"Sent email to {address}")
+
+            except (smtplib.SMTPException, OSError) as exc:
+                print(f"Email failed for {address}: {type(exc).__name__}")
+                row["outreach_status"] = "send_error"
+
+            if sent < MAX_EMAILS_PER_RUN:
+                time.sleep(OUTREACH_DELAY_SECONDS)
+
+    print(f"Outreach completed. Sent: {sent}")
+
+
+# --------------------------------------------------
+# IMAP REPLY AND UNSUBSCRIBE CHECKING
+# --------------------------------------------------
+
+def check_replies(rows):
     if not ENABLE_REPLY_CHECK:
-        print("Reply checking is OFF (set ENABLE_REPLY_CHECK=true to check replies).")
+        print("Reply checking is OFF.")
         return
 
     if not EMAIL_PASS:
-        raise ValueError("EMAIL_PASS environment variable is required when ENABLE_REPLY_CHECK=true.")
+        raise ValueError("EMAIL_PASS is required for reply checking.")
 
-    lead_rows_by_email: dict[str, list[dict]] = {}
-    for row in rows:
-        addr = (row.get("emails_found") or "").strip().lower()
-        if addr:
-            lead_rows_by_email.setdefault(addr, []).append(row)
+    sent_addresses = {
+        row["emails_found"].strip().lower()
+        for row in rows
+        if row.get("emails_found") and row.get("initial_sent_at")
+    }
 
-    now_str = datetime.now().isoformat(timespec="seconds")
+    if not sent_addresses:
+        print("No previously contacted addresses to check.")
+        return
 
-    with imaplib.IMAP4_SSL(IMAP_HOST) as mail:
-        mail.login(EMAIL_USER, EMAIL_PASS)
-        mail.select("INBOX")
-        status, data = mail.search(None, "UNSEEN")
-        if status != "OK" or not data or not data[0]:
-            print("No unseen messages found.")
+    context = ssl.create_default_context()
+
+    with imaplib.IMAP4_SSL(
+        IMAP_HOST,
+        IMAP_PORT,
+        ssl_context=context
+    ) as mailbox:
+
+        mailbox.login(EMAIL_USER, EMAIL_PASS)
+        mailbox.select("INBOX")
+
+        status, data = mailbox.search(None, "ALL")
+
+        if status != "OK":
+            print("Could not search the inbox.")
             return
 
-        for msg_id in data[0].split():
-            res, msg_data = mail.fetch(msg_id, "(RFC822)")
-            if res != "OK" or not msg_data:
-                continue
-            raw_msg = email.message_from_bytes(msg_data[0][1])
-            from_addr = email.utils.parseaddr(raw_msg.get("From", ""))[1].strip().lower()
-            if from_addr not in lead_rows_by_email:
-                continue
+        message_ids = data[0].split()
 
-            subject = raw_msg.get("Subject", "")
-            body_text = extract_email_body_text(raw_msg)
-            lower_combined = f"{subject}\n{body_text}".lower()
-            is_opt_out = any(
-                k in lower_combined for k in ["unsubscribe", "remove me", "opt out", "stop emailing"]
+        for message_id in message_ids[-500:]:
+            status, message_data = mailbox.fetch(
+                message_id,
+                "(RFC822)"
             )
 
-            for row in lead_rows_by_email[from_addr]:
-                row["last_updated"] = now_str
-                if is_opt_out:
+            if status != "OK":
+                continue
+
+            raw_email = message_data[0][1]
+            message = email.message_from_bytes(raw_email)
+
+            sender = parseaddr(message.get("From", ""))[1].lower()
+
+            if sender not in sent_addresses:
+                continue
+
+            body_parts = []
+
+            if message.is_multipart():
+                for part in message.walk():
+                    if part.get_content_type() == "text/plain":
+                        payload = part.get_payload(decode=True)
+
+                        if payload:
+                            body_parts.append(
+                                payload.decode(
+                                    part.get_content_charset() or "utf-8",
+                                    errors="replace"
+                                )
+                            )
+            else:
+                payload = message.get_payload(decode=True)
+
+                if payload:
+                    body_parts.append(
+                        payload.decode(
+                            message.get_content_charset() or "utf-8",
+                            errors="replace"
+                        )
+                    )
+
+            body = "\n".join(body_parts)
+            subject = message.get("Subject", "")
+
+            matching_rows = [
+                row for row in rows
+                if row.get("emails_found", "").strip().lower() == sender
+            ]
+
+            for row in matching_rows:
+                if "unsubscribe" in body.lower():
                     row["opted_out"] = "yes"
                     row["outreach_status"] = "opted_out"
-                elif (row.get("outreach_status") or "").strip().lower() != "opted_out":
+                    row["last_updated"] = now_string()
+                    print(f"Opt-out recorded for {sender}")
+
+                elif row.get("outreach_status") != "opted_out":
                     row["outreach_status"] = "replied"
+                    row["last_updated"] = now_string()
 
-            append_draft_csv(
-                {
-                    "detected_at": now_str,
-                    "from_email": from_addr,
-                    "subject": subject,
-                    "incoming_excerpt": " ".join(body_text.split())[:240],
-                    "suggested_reply": build_draft_reply(body_text),
-                }
-            )
-            print(f"Processed reply from {from_addr} (opt_out={is_opt_out})")
+                    append_draft_csv({
+                        "detected_at": now_string(),
+                        "from_email": sender,
+                        "subject": subject,
+                        "incoming_excerpt": body[:500],
+                        "suggested_reply": (
+                            "Thank you for your response. "
+                            "I'll review your message and get back to you."
+                        ),
+                    })
+
+                    print(f"Reply detected from {sender}")
+
+        mailbox.logout()
 
 
-def main() -> None:
-    existing_rows = load_existing_rows(OUTPUT_CSV)
-    target_urls = load_target_urls(URLS_FILE)
-    rows = scrape_with_subpages(target_urls, existing_rows)
+# --------------------------------------------------
+# SCHEDULED FOLLOW-UPS
+# --------------------------------------------------
 
-    check_replies_imap(rows)
+def send_scheduled_followups(rows):
+    if not ENABLE_FOLLOWUP:
+        print("Follow-up sending is OFF.")
+        return
+
+    cutoff = datetime.now() - timedelta(days=FOLLOWUP_DELAY_DAYS)
+
+    eligible = []
+
+    for row in rows:
+        address = (row.get("emails_found") or "").strip().lower()
+
+        if not is_valid_email(address):
+            continue
+
+        if row.get("opted_out", "").lower() == "yes":
+            continue
+
+        if row.get("outreach_status", "").lower() in (
+            "replied", "opted_out"
+        ):
+            continue
+
+        if row.get("followup_sent_at"):
+            continue
+
+        if not has_documented_consent(row):
+            continue
+
+        sent_at = parse_timestamp(row.get("initial_sent_at", ""))
+
+        if not sent_at or sent_at > cutoff:
+            continue
+
+        eligible.append(row)
+
+    if not eligible:
+        print("No eligible follow-ups.")
+        return
+
+    sent = 0
+
+    with smtp_connection() as server:
+        for row in eligible:
+            if sent >= MAX_FOLLOWUPS_PER_RUN:
+                break
+
+            address = row["emails_found"].strip().lower()
+
+            try:
+                server.send_message(build_followup_email(row))
+
+                timestamp = now_string()
+                row["followup_sent_at"] = timestamp
+                row["outreach_status"] = (
+                    f"followed_up_{datetime.now().strftime('%Y-%m-%d')}"
+                )
+                row["last_updated"] = timestamp
+
+                sent += 1
+                print(f"Follow-up sent to {address}")
+
+            except (smtplib.SMTPException, OSError) as exc:
+                print(f"Follow-up failed for {address}: {type(exc).__name__}")
+
+            if sent < MAX_FOLLOWUPS_PER_RUN:
+                time.sleep(OUTREACH_DELAY_SECONDS)
+
+    print(f"Follow-up run completed. Sent: {sent}")
+
+
+# --------------------------------------------------
+# MAIN
+# --------------------------------------------------
+
+def main():
+    print("====================================")
+    print("Sanche Solutions Lead Research")
+    print("====================================")
+
+    urls = load_target_urls()
+
+    print(f"Target websites: {len(urls)}")
+
+    existing_rows = load_existing_rows()
+
+    rows = scrape_with_subpages(urls, existing_rows)
+
+    print(f"Lead records collected: {len(rows)}")
+
+    if ENABLE_REPLY_CHECK:
+        check_replies(rows)
+
     send_cold_outreach(rows)
     send_scheduled_followups(rows)
 
-    save_to_csv(rows, OUTPUT_CSV)
-    print(f"Saved {len(rows)} row(s) to {OUTPUT_CSV}.")
+    save_to_csv(rows)
+
+    print("====================================")
+    print(f"Saved results to {OUTPUT_CSV}")
+    print("Process completed.")
+    print("====================================")
 
 
 if __name__ == "__main__":
