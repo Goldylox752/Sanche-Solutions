@@ -1,10 +1,9 @@
+
 name: Sanche Solutions Lead Scraper & Outreach
 
 on:
-  # Runs once daily at 15:00 UTC (8:00 AM MST / 9:00 AM CST in winter)
   schedule:
     - cron: "0 15 * * 1-5"
-  # Allows manual runs from GitHub Actions -> Run workflow
   workflow_dispatch:
 
 permissions:
@@ -32,48 +31,92 @@ jobs:
 
       - name: Install dependencies
         run: |
+          python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           else
             pip install requests beautifulsoup4
           fi
 
-      - name: Run scraper and outreach script
+      - name: Validate Zoho configuration
+        env:
+          EMAIL_USER: ${{ vars.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.zohocloud.ca' }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+
+          required = ["EMAIL_USER", "EMAIL_PASS", "SMTP_HOST"]
+          missing = [key for key in required if not os.getenv(key)]
+
+          if missing:
+              print("Missing configuration:", ", ".join(missing))
+              sys.exit(1)
+
+          if os.getenv("SMTP_PORT") != "465":
+              print("SMTP_PORT must be 465 for Zoho SSL.")
+              sys.exit(1)
+
+          print("Email configuration variables are present.")
+          print("SMTP host:", os.environ["SMTP_HOST"])
+          print("SMTP port:", os.environ["SMTP_PORT"])
+          print("Email username:", os.environ["EMAIL_USER"])
+          print("Password is configured (hidden).")
+          PY
+
+      - name: Run scraper and outreach
         env:
           ENABLE_OUTREACH: ${{ vars.ENABLE_OUTREACH || 'false' }}
           ENABLE_REPLY_CHECK: ${{ vars.ENABLE_REPLY_CHECK || 'false' }}
           ENABLE_FOLLOWUP: ${{ vars.ENABLE_FOLLOWUP || 'false' }}
+
           FOLLOWUP_DELAY_DAYS: ${{ vars.FOLLOWUP_DELAY_DAYS || '4' }}
-          MAX_FOLLOWUPS_PER_RUN: ${{ vars.MAX_FOLLOWUPS_PER_RUN || '10' }}
-          SMTP_HOST: ${{ vars.SMTP_HOST }}
-          SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
-          IMAP_HOST: ${{ vars.IMAP_HOST }}
+          MAX_FOLLOWUPS_PER_RUN: ${{ vars.MAX_FOLLOWUPS_PER_RUN || '2' }}
+
+          SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.zohocloud.ca' }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}
+
+          IMAP_HOST: ${{ vars.IMAP_HOST || 'imap.zohocloud.ca' }}
+          IMAP_PORT: ${{ vars.IMAP_PORT || '993' }}
+
           EMAIL_USER: ${{ vars.EMAIL_USER }}
           EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+
           SENDER_NAME: ${{ vars.SENDER_NAME || 'Sanche Solutions' }}
           COMPANY_NAME: ${{ vars.COMPANY_NAME || 'Sanche Solutions' }}
+
           MAILING_ADDRESS: ${{ vars.MAILING_ADDRESS || '' }}
           DEFAULT_PITCH: ${{ vars.DEFAULT_PITCH || 'B2B business support' }}
-          MAX_EMAILS_PER_RUN: ${{ vars.MAX_EMAILS_PER_RUN || '10' }}
+
+          MAX_EMAILS_PER_RUN: ${{ vars.MAX_EMAILS_PER_RUN || '2' }}
           OUTREACH_DELAY_SECONDS: ${{ vars.OUTREACH_DELAY_SECONDS || '25' }}
+
+          REQUIRE_DOCUMENTED_CONSENT: "true"
+
         run: python scraper_and_outreach.py
 
       - name: Commit and push updated CSV files
+        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           if [ -f leads_output.csv ]; then
-            git add -A -- leads_output.csv
+            git add leads_output.csv
           fi
+
           if [ -f reply_drafts.csv ]; then
-            git add -A -- reply_drafts.csv
+            git add reply_drafts.csv
           fi
 
           if git diff --staged --quiet; then
-            echo "No changes to CSV files."
+            echo "No CSV changes to commit."
           else
-            git commit -m "chore: update leads_output.csv and reply_drafts.csv [skip ci]"
-            git pull --rebase --autostash origin ${{ github.ref_name }}
-            git push
+            git commit -m "chore: update outreach records [skip ci]"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+          
